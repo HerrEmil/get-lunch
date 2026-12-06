@@ -58,7 +58,7 @@
     "js-yaml": "^4.3.2",
     "whatwg-url": "^14.0.0",
     "tr46": "^5.0.0",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.1.2",
     "fast-xml-parser": "^5.12.0",
     "tar": "^7.5.3",
     "minimatch": "^5.1.6",
@@ -73,6 +73,6 @@
     "whatwg-url": "^14.0.0",
     "node-fetch>whatwg-url": "^14.0.0",
     "node-fetch>whatwg-url>tr46": "^5.0.0",
-    "cross-spawn": "^7.0.6"
+    "cross-spawn": "^7.1.2"
   }
 }
