@@ -120,7 +120,7 @@
     "@smithy/types" "^4.19.0"
     tslib "^2.6.2"
 
-"@aws-sdk/client-dynamodb@^3.1185.0", "@aws-sdk/client-dynamodb@^3.474.0":
+"@aws-sdk/client-dynamodb@^3.1185.0":
   version "3.1185.0"
   resolved "https://registry.yarnpkg.com/@aws-sdk/client-dynamodb/-/client-dynamodb-3.1185.0.tgz#87cb1fe10a349fc59805b33a2d72b0c07a7b56d1"
   integrity sha512-IpB8yU7XHt+TgtgHDo8ieP0FK4oaLiDWe6LpbLlhtgdkNaRbOGLPUyTPDhXLHazFWXSEV/jneMbAOyKBnesuug==
@@ -532,7 +532,7 @@
     mnemonist "0.38.3"
     tslib "^2.6.2"
 
-"@aws-sdk/lib-dynamodb@^3.1185.0", "@aws-sdk/lib-dynamodb@^3.474.0":
+"@aws-sdk/lib-dynamodb@^3.1185.0":
   version "3.1185.0"
   resolved "https://registry.yarnpkg.com/@aws-sdk/lib-dynamodb/-/lib-dynamodb-3.1185.0.tgz#748bcf4beb3766970d1f2ed832f80a5d2c3f5f4f"
   integrity sha512-RPu94oPPT+HXE2qVMLt8x0C6HVLcS+Vptw4JB7uOzqFdn9qh7PFPgYvFKX+Awn6k5Z8gA/gqjmfizdI/LOx34g==
@@ -1763,13 +1763,6 @@ ast-types@^0.13.4:
   integrity sha512-x1FCFnFifvYDDzTaLII71vG5uvDwgtmDTEVWAxrgeiR8VjMONcCXJx7E+USjDtHlwFmt9MysbqgF9b9Vjr6w+w==
   dependencies:
     tslib "^2.0.1"
-
-aws-dynamodb-local@^0.0.14:
-  version "0.0.14"
-  resolved "https://registry.yarnpkg.com/aws-dynamodb-local/-/aws-dynamodb-local-0.0.14.tgz#a40b15324df25531e155d07ceb2f29862f6738a5"
-  integrity sha512-LrpP9L4kFT+uOviDsDoRVouvTwHLoIbUkJCJ3xT0VIZkowJC5t/zHLds0gLxHVUn35BrbgKHhDK2H4+ylCihbQ==
-  dependencies:
-    tar "^7.5.6"
 
 balanced-match@^1.0.0:
   version "1.0.2"
@@ -3651,15 +3644,6 @@ serverless-domain-manager@^11.0.2:
     "@smithy/util-retry" "^4.6.2"
     proxy-agent "^6.5.0"
 
-serverless-dynamodb@^0.2.58:
-  version "0.2.58"
-  resolved "https://registry.yarnpkg.com/serverless-dynamodb/-/serverless-dynamodb-0.2.58.tgz#314b10840914c4d640677061d58c7ab789669f22"
-  integrity sha512-HGNmaHu2RnjAjyDHh3v9q9aFs2Ypu6A67mlJdAcROHaRXkfIpRwir8dnOu6mwRKMHzPpHQZ5pRWa++mFkOAsZg==
-  dependencies:
-    "@aws-sdk/client-dynamodb" "^3.474.0"
-    "@aws-sdk/lib-dynamodb" "^3.474.0"
-    aws-dynamodb-local "^0.0.14"
-
 serverless-offline@^14.8.5:
   version "14.8.5"
   resolved "https://registry.yarnpkg.com/serverless-offline/-/serverless-offline-14.8.5.tgz#d16ba2ad12ec5773eaef39a189e978e428e1f4a0"
@@ -3909,11 +3893,6 @@ supports-color@^8.1.1:
   integrity sha512-MpUEN2OodtUzxvKQl72cUF7RQ5EiHsGvSsVG0ia9c5RbWGL2CI4C7EpPS8UTBIplnlzZiNuV56w+FuNxy3ty2Q==
   dependencies:
     has-flag "^4.0.0"
-
-tar@^7.5.6, tar@^8.0.2:
-  version "8.1.5"
-  resolved "https://registry.yarnpkg.com/tar/-/tar-8.1.5.tgz#3b5e67e1ba9648713ae391c03377936798958fee"
-  integrity sha512-59kJNNa8gqGzB/R+qFijxZx6HY0ItDoEutkEG9BY00b4vbJ9F3QdP4jLg9LkP6sG0fPSBL9wVSCrEhFRHEbjaA==
 
 timers-ext@^0.1.7:
   version "0.1.8"

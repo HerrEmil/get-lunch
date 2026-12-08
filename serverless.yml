@@ -228,7 +228,6 @@ resources:
 plugins:
   - serverless-domain-manager
   - serverless-offline
-  - serverless-dynamodb
 
 package:
   individually: true
@@ -273,13 +272,4 @@ custom:
     createRoute53Record: false
     endpointType: regional
     securityPolicy: tls_1_2
-
-  serverless-dynamodb:
-    stages:
-      - dev
-    start:
-      port: 8000
-      inMemory: true
-      migrate: true
-      convertEmptyValues: true
 
