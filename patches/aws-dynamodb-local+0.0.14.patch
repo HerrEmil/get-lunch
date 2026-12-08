@@ -1,0 +1,25 @@
+diff --git a/node_modules/aws-dynamodb-local/dist/install.js b/node_modules/aws-dynamodb-local/dist/install.js
+index 79120e8..dee3e13 100644
+--- a/node_modules/aws-dynamodb-local/dist/install.js
++++ b/node_modules/aws-dynamodb-local/dist/install.js
+@@ -44,15 +44,13 @@ const downloadTarGz = async (url, destinationDirectory) => {
+             if (response.statusCode !== 200) {
+                 throw new Error(`Got status code ${response.statusCode} when attempting to download from ${url}`);
+             }
+-            response
+-                .pipe((0, node_zlib_1.createUnzip)())
+-                .pipe((0, tar_1.extract)({
++            // tar 8: extract() takes the archive as `input` and returns a promise.
++            (0, tar_1.extract)({
++                input: response.pipe((0, node_zlib_1.createUnzip)()),
+                 cwd: destinationDirectory,
+-            }))
+-                .on('end', () => {
++            }).then(() => {
+                 res();
+-            })
+-                .on('error', (err) => {
++            }, (err) => {
+                 throw new Error(`Error while downloading: ${err}`);
+             });
+         })
