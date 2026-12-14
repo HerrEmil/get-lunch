@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 
 // test-setup.mjs globally mocks `fs`; this module reads the real filesystem,
 // so unmock it and import everything fresh (mirrors taste-parser.test.mjs).
-let jsdomClosure, computeCollectorPatterns, existsSync, mkdtempSync, readFileSync;
+let jsdomClosure, tesseractClosure, computeCollectorPatterns;
+let existsSync, mkdtempSync, readFileSync;
 let patterns;
 
 const NODE_MODULES = path.join(process.cwd(), "node_modules");
@@ -13,9 +14,8 @@ beforeAll(async () => {
   vi.doUnmock("fs");
   vi.doUnmock("node:fs");
   ({ existsSync, mkdtempSync, readFileSync } = await import("node:fs"));
-  ({ jsdomClosure, computeCollectorPatterns } = await import(
-    "./collector-package-patterns.mjs"
-  ));
+  ({ jsdomClosure, tesseractClosure, computeCollectorPatterns } =
+    await import("./collector-package-patterns.mjs"));
   patterns = computeCollectorPatterns(NODE_MODULES);
 });
 
@@ -53,6 +53,76 @@ describe("collector package patterns", () => {
     expect(patterns).toContain("!node_modules/pdfjs-dist/cmaps/**");
     expect(patterns).toContain("!node_modules/tldts/dist/es6/**");
     expect(patterns).toContain("!**/*.md");
+  });
+
+  it("ships tesseract.js, its Node runtime deps and the Swedish traineddata", () => {
+    for (const p of [
+      "node_modules/tesseract.js/package.json",
+      "node_modules/tesseract.js/src/**",
+      "node_modules/tesseract.js-core/**",
+      "node_modules/bmp-js/**",
+      "node_modules/is-url/**",
+      "node_modules/regenerator-runtime/**",
+      "node_modules/wasm-feature-detect/**",
+      "node_modules/@tesseract.js-data/swe/package.json",
+      "node_modules/@tesseract.js-data/swe/4.0.0_best_int/**",
+    ]) {
+      expect(patterns).toContain(p);
+    }
+    // the file kockum-parser.mjs points tesseract at
+    expect(
+      existsSync(
+        path.join(
+          NODE_MODULES,
+          "@tesseract.js-data/swe/4.0.0_best_int/swe.traineddata.gz",
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it("leaves out what tesseract.js only needs in a browser or at install", () => {
+    for (const pkg of [
+      "zlibjs",
+      "idb-keyval",
+      "node-fetch",
+      "opencollective-postinstall",
+    ]) {
+      expect(tesseractClosure(NODE_MODULES)).not.toContain(pkg);
+      expect(patterns.some((p) => p.startsWith(`node_modules/${pkg}/`))).toBe(
+        false,
+      );
+    }
+    // browser bundles and the 6.3 MB traineddata variant
+    expect(patterns).not.toContain("node_modules/tesseract.js/**");
+    expect(patterns.some((p) => p.includes("swe/4.0.0/"))).toBe(false);
+    expect(patterns).not.toContain("node_modules/@tesseract.js-data/swe/**");
+  });
+
+  it("ships exactly one tesseract wasm core, re-included after the blanket exclude", () => {
+    const exclude = patterns.indexOf(
+      "!node_modules/tesseract.js-core/tesseract-core*",
+    );
+    expect(exclude).toBeGreaterThan(
+      patterns.indexOf("node_modules/tesseract.js-core/**"),
+    );
+    const cores = patterns.filter((p) =>
+      p.startsWith("node_modules/tesseract.js-core/tesseract-core"),
+    );
+    expect(cores).toEqual([
+      "node_modules/tesseract.js-core/tesseract-core-relaxedsimd.js",
+      "node_modules/tesseract.js-core/tesseract-core-relaxedsimd.wasm",
+    ]);
+    for (const core of cores) {
+      expect(patterns.indexOf(core)).toBeGreaterThan(exclude); // last wins
+      expect(existsSync(path.join(process.cwd(), core))).toBe(true);
+    }
+  });
+
+  it("lists no include pattern twice", () => {
+    // serverless keeps the first occurrence of a duplicate, which would move
+    // a re-include ahead of the exclude it is meant to override
+    const includes = patterns.filter((p) => !p.startsWith("!"));
+    expect(includes).toEqual([...new Set(includes)]);
   });
 
   it("only references node_modules packages that exist on disk", () => {

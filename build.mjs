@@ -3,7 +3,9 @@ import { readFileSync, writeFileSync } from "fs";
 import path from "path";
 import { computeCollectorPatterns } from "./tools/collector-package-patterns.mjs";
 
-// jsdom + pdfjs-dist are kept external and lazy-loaded at parser call sites.
+// jsdom + pdfjs-dist + tesseract.js are kept external and lazy-loaded at parser
+// call sites. tesseract.js could not be bundled anyway: it runs its OCR in a
+// worker thread started from a file path inside its own package.
 // They ship to Lambda via serverless.yml package.patterns and resolve from
 // node_modules at runtime — keeps the Lambda bundle far below the 5 MB cap.
 const shared = {
@@ -11,7 +13,7 @@ const shared = {
   platform: "node",
   target: "node24",
   format: "cjs",
-  external: ["@aws-sdk/*", "jsdom", "pdfjs-dist", "pdfjs-dist/legacy/build/pdf.mjs"],
+  external: ["@aws-sdk/*", "jsdom", "pdfjs-dist", "pdfjs-dist/legacy/build/pdf.mjs", "tesseract.js"],
   minify: true,
   sourcemap: false,
   banner: {

@@ -10,7 +10,13 @@
  * Instead we compute jsdom's dependency closure here at build time. build.mjs
  * writes the result to dist/collector-package-patterns.json, which serverless.yml
  * reads via `${file(...)}`. pdfjs-dist has no required deps (only the optional,
- * deliberately-unshipped @napi-rs/canvas), so the closure is jsdom-only.
+ * deliberately-unshipped @napi-rs/canvas), so it adds nothing to the closure.
+ *
+ * tesseract.js (OCR for the Kockum menu image, see kockum-parser.mjs) is
+ * external for the same reason — it starts a worker thread from its own
+ * source tree and loads a wasm core from node_modules — so its closure is
+ * derived the same way, minus the packages it only needs in a browser or at
+ * install time, and trimmed to the one wasm core the Lambda runtime loads.
  */
 
 import { readFileSync, existsSync } from "node:fs";
@@ -26,9 +32,36 @@ import path from "node:path";
  * so we surface it loudly at build time.
  */
 export function jsdomClosure(nodeModulesDir) {
+  return dependencyClosure(nodeModulesDir, "jsdom");
+}
+
+/**
+ * tesseract.js dependencies its Node build never loads:
+ *  - opencollective-postinstall: install-time banner only
+ *  - idb-keyval, zlibjs: required by the browser worker only (3.7 MB of zlibjs)
+ *  - node-fetch: `global.fetch || require("node-fetch")` — Node 18+ has fetch,
+ *    and the parser hands tesseract a local traineddata path and image bytes
+ */
+const TESSERACT_UNUSED_DEPS = [
+  "opencollective-postinstall",
+  "idb-keyval",
+  "zlibjs",
+  "node-fetch",
+];
+
+/** tesseract.js's runtime dependency closure (itself excluded), sorted. */
+export function tesseractClosure(nodeModulesDir) {
+  return dependencyClosure(
+    nodeModulesDir,
+    "tesseract.js",
+    TESSERACT_UNUSED_DEPS,
+  );
+}
+
+function dependencyClosure(nodeModulesDir, root, skip = []) {
   const seen = new Set();
   const visit = (name) => {
-    if (seen.has(name)) return;
+    if (seen.has(name) || skip.includes(name)) return;
     seen.add(name);
     const pj = path.join(nodeModulesDir, name, "package.json");
     if (!existsSync(pj)) {
@@ -40,8 +73,8 @@ export function jsdomClosure(nodeModulesDir) {
     const deps = JSON.parse(readFileSync(pj, "utf8")).dependencies ?? {};
     Object.keys(deps).forEach(visit);
   };
-  visit("jsdom");
-  seen.delete("jsdom");
+  visit(root);
+  seen.delete(root);
   return [...seen].sort();
 }
 
@@ -50,6 +83,10 @@ export function computeCollectorPatterns(nodeModulesDir) {
   const jsdomDeps = jsdomClosure(nodeModulesDir).map(
     (p) => `node_modules/${p}/**`,
   );
+  // Packages already shipped for jsdom keep their single include line.
+  const tesseractDeps = tesseractClosure(nodeModulesDir)
+    .map((p) => `node_modules/${p}/**`)
+    .filter((p) => !jsdomDeps.includes(p));
 
   return [
     "!**",
@@ -60,6 +97,15 @@ export function computeCollectorPatterns(nodeModulesDir) {
     "node_modules/pdfjs-dist/package.json",
     // jsdom transitive deps (auto-derived; resolved by Node at runtime)
     ...jsdomDeps,
+    // tesseract.js: its Node sources, runtime deps (auto-derived) and the
+    // Swedish traineddata the Kockum parser points it at. Only the small
+    // `4.0.0_best_int` model ships (2.5 MB; `4.0.0` is 6.3 MB and read the
+    // menu identically).
+    "node_modules/tesseract.js/package.json",
+    "node_modules/tesseract.js/src/**",
+    ...tesseractDeps,
+    "node_modules/@tesseract.js-data/swe/package.json",
+    "node_modules/@tesseract.js-data/swe/4.0.0_best_int/**",
     // Excludes (last patterns win) — strip metadata, sourcemaps, type defs.
     // These must exist ONLY here. serverless.yml deliberately declares no
     // service-level `package.patterns`: serverless puts service patterns ahead
@@ -100,6 +146,22 @@ export function computeCollectorPatterns(nodeModulesDir) {
     "!node_modules/pdfjs-dist/legacy/build/pdf.sandbox*",
     "!node_modules/pdfjs-dist/legacy/build/pdf.min.mjs",
     "!node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs",
+    // tesseract.js-core ships six builds of the wasm core (44 MB), each as a
+    // .js loader + .wasm pair and again as a single-file .wasm.js. On Node,
+    // tesseract.js 7 loads the relaxed-SIMD build whenever wasm-feature-detect
+    // reports support for it, which it does on Node 22 and so on the
+    // nodejs24.x runtime — and always the full build, never the smaller
+    // "-lstm" one, even for an LSTM-only worker: its Node getCore() is handed
+    // a `lstmOnly` boolean and compares it against OEM numbers. Ship that one
+    // pair (1.3 MB zipped). Any other engine or tesseract.js version would ask
+    // for a build that is not in the package and the OCR tier would fail
+    // loudly. Re-check with an unzipped package after bumping tesseract.js.
+    "!node_modules/tesseract.js-core/tesseract-core*",
+    "node_modules/tesseract.js-core/tesseract-core-relaxedsimd.js",
+    "node_modules/tesseract.js-core/tesseract-core-relaxedsimd.wasm",
+    // wasm-feature-detect: tesseract.js requires the CJS build
+    "!node_modules/wasm-feature-detect/dist/esm/**",
+    "!node_modules/wasm-feature-detect/dist/umd/**",
     // tldts ships ESM/UMD/CJS minified variants — keep CJS only
     "!node_modules/tldts/dist/index.esm*",
     "!node_modules/tldts/dist/index.umd*",
