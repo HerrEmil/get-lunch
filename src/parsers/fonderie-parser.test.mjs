@@ -120,6 +120,89 @@ describe("FonderieParser", () => {
     expect(parser.extractWeekNumber(document)).toBe(48);
   });
 
+  it("extracts two-paragraph dishes (name – price, then description), week 51 layout", () => {
+    // Trimmed from the live lafonderie.se/lunch markup, 2026-12-14 (v.51)
+    const dom = new JSDOM(`
+      <html><body>
+        <h1>LE LUNCH v.51</h1>
+        <h4><strong>VECKANS LUNCH</strong></h4>
+        <p class="p2"><strong>Poisson Saint-Pierre Poêlé – 195</strong></p>
+        <p class="p1">Stekt kungsfisk med stuvad spetskål, sauce verte &amp; krispig lök</p>
+        <p class="p2"></p>
+        <p class="p1"><strong>Joue de Bœuf Braisée au Vin Rouge – 215</strong></p>
+        <p class="p1">Rödvinsbräserad oxkind med syltlök, knippmorötter &amp; potatispuré med tryffel&nbsp;</p>
+        <p class="p2"></p>
+        <p class="p1"><strong>Poireau Rôti – 190</strong></p>
+        <p class="p1">Bakad purjolök med rostade hasselnötter, pumpapuré, spenat, friterad brie &amp; rosmarin</p>
+        <p class="p1"></p>
+        <p class="p1">Alla rätter serveras med smörslungad potatis</p>
+        <h4></h4>
+        <h4>La Fonderie Classique</h4>
+        <p><strong>Tartare de Boeuf, 80/140 gram – 185 / 265</strong></p>
+        <p>Oxtartar med dijonsenap, kapris, cornichons, rödlök &amp; äggula</p>
+        <p></p>
+        <p><strong>Steak Frites – 385</strong></p>
+        <p>Onglet (serveras Medium Rare), pommes frites &amp; sauce béarnaise</p>
+      </body></html>
+    `);
+    const document = dom.window.document;
+    const dishes = parser.extractWeeklyDishes(document);
+
+    expect(dishes).toEqual([
+      {
+        name: "Poisson Saint-Pierre Poêlé",
+        description:
+          "Stekt kungsfisk med stuvad spetskål, sauce verte & krispig lök",
+        price: 195,
+      },
+      {
+        name: "Joue de Bœuf Braisée au Vin Rouge",
+        description:
+          "Rödvinsbräserad oxkind med syltlök, knippmorötter & potatispuré med tryffel",
+        price: 215,
+      },
+      {
+        name: "Poireau Rôti",
+        description:
+          "Bakad purjolök med rostade hasselnötter, pumpapuré, spenat, friterad brie & rosmarin",
+        price: 190,
+      },
+    ]);
+    expect(parser.extractWeekNumber(document)).toBe(51);
+  });
+
+  it("does not use the trailing note as description of a price-first dish", () => {
+    const dom = new JSDOM(`
+      <html><body>
+        <h4>VECKANS LUNCH</h4>
+        <p><strong>Poireau Rôti – 190</strong></p>
+        <p></p>
+        <p>Alla rätter serveras med smörslungad potatis</p>
+      </body></html>
+    `);
+    const dishes = parser.extractWeeklyDishes(dom.window.document);
+
+    expect(dishes).toEqual([
+      { name: "Poireau Rôti", description: "", price: 190 },
+    ]);
+  });
+
+  it("handles consecutive price-first dishes without descriptions", () => {
+    const dom = new JSDOM(`
+      <html><body>
+        <h4>VECKANS LUNCH</h4>
+        <p><strong>Poisson Saint-Pierre Poêlé – 195</strong></p>
+        <p><strong>Poireau Rôti – 190</strong></p>
+      </body></html>
+    `);
+    const dishes = parser.extractWeeklyDishes(dom.window.document);
+
+    expect(dishes).toEqual([
+      { name: "Poisson Saint-Pierre Poêlé", description: "", price: 195 },
+      { name: "Poireau Rôti", description: "", price: 190 },
+    ]);
+  });
+
   it("skips general note lines without price", () => {
     const dom = new JSDOM(`
       <html><body>
