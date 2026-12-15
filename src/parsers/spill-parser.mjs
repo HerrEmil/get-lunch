@@ -65,10 +65,12 @@ export class SpillParser extends BaseParser {
 
     // Find the Gängtappen section by looking for its heading,
     // then walk up to a container that includes the full menu content.
+    let gangtappenHeading = null;
     let gangtappenContainer = null;
     for (const heading of headings) {
       const text = this.extractText(heading).toLowerCase();
       if (text.includes("gängtappen") || text.includes("gangtappen")) {
+        gangtappenHeading = heading;
         // Walk up until we find a parent whose text includes both a date and a price
         let el = heading.parentElement;
         while (el && el !== container) {
@@ -87,13 +89,16 @@ export class SpillParser extends BaseParser {
       }
     }
 
-    if (!gangtappenContainer) {
-      // Fallback: try the first flex-1 section (Gängtappen is listed first)
+    if (!gangtappenContainer && gangtappenHeading) {
+      // Fallback (the walk-up finds nothing while the panel has no price):
+      // the flex-1 section around the heading, never another venue's.
       const sections = this.safeQuery(container, "[class*='flex-1']", true);
-      if (sections && sections.length > 0) {
-        gangtappenContainer = sections[0];
+      const section =
+        sections && [...sections].find((el) => el.contains(gangtappenHeading));
+      if (section) {
+        gangtappenContainer = section;
         await this.logger.info(
-          "Using first flex-1 section as Gängtappen fallback",
+          "Using the flex-1 section around the Gängtappen heading as fallback",
         );
       }
     }
@@ -112,7 +117,7 @@ export class SpillParser extends BaseParser {
     }
 
     // Extract the menu text content
-    const menuText = this.extractMenuText(gangtappenContainer);
+    const menuText = this.extractMenuText(gangtappenContainer, weekday);
     if (!menuText) {
       await this.logger.warn("No menu text found in Gängtappen section");
       return lunches;
@@ -209,27 +214,23 @@ export class SpillParser extends BaseParser {
   /**
    * Extract the menu description text from the section
    */
-  extractMenuText(container) {
-    // The menu description is in a div with dangerouslySetInnerHTML
-    // Look for the longest text block that isn't a heading or price
-    const allDivs = this.safeQuery(container, "div, p", true);
-    if (!allDivs) return null;
+  extractMenuText(container, weekday) {
+    // The dishes are the siblings that follow the date line ("måndag, 14/12,
+    // 2026", an uppercase div). Read only those: picking the longest text
+    // block in the section instead returns the venue name and address on a
+    // day whose dish is not published yet.
+    const dateLine = [
+      ...(this.safeQuery(container, ".uppercase", true) || []),
+    ].find((el) => this.extractText(el).toLowerCase().includes(weekday));
+    if (!dateLine) return null;
 
-    let bestText = "";
-    for (const el of allDivs) {
-      const text = this.extractText(el).trim();
-      // Skip short texts (dates, prices, headings)
-      if (text.length < 20) continue;
-      // Skip if it contains mostly non-menu content
-      if (text.includes("Beställ") || text.includes("Weiq")) continue;
-
-      // Prefer longer, descriptive text blocks
-      if (text.length > bestText.length) {
-        bestText = text;
-      }
+    const parts = [];
+    for (let el = dateLine.nextElementSibling; el; el = el.nextElementSibling) {
+      const text = this.extractText(el);
+      if (text) parts.push(text);
     }
 
-    return bestText || null;
+    return parts.join(" ") || null;
   }
 
   /**

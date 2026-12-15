@@ -70,6 +70,111 @@ describe("SpillParser", () => {
     });
   });
 
+  // One venue panel as the page serves it (2026-12-15): the venue header
+  // (name, area, address), the food-waste gauge, then the day's menu. The
+  // page is minified, so the pieces are joined without whitespace.
+  function venuePanel({ venue, area, address, date, dishes, price }) {
+    return [
+      `<div class="flex-1 flex flex-col gap-8 text-center">`,
+      `<div class="flex flex-col gap-4 items-center">`,
+      `<div><h2 class="text-2xl">${venue}</h2><h3>${area}</h3></div>`,
+      `<p class="text-sm"><a href="#">${address}</a></p>`,
+      `</div>`,
+      `<div class="w-1/2 mx-auto">`,
+      `<div class="mt-3 text-sm"><span>0%</span> svinn i dagens lunch</div>`,
+      `</div>`,
+      `<div class="flex flex-col gap-4 items-center">`,
+      `<h2 class="text-2xl">Dagens lunch</h2>`,
+      `<div class="flex flex-col gap-4"><div class="space-y-4">`,
+      `<div class="space-y-2">`,
+      `<div class="uppercase"><div>${date}</div></div>`,
+      `<div class="space-y-4">${dishes}</div>`,
+      `</div>`,
+      `<p>${price}</p>`,
+      `</div></div>`,
+      `<div class="pt-2"><a href="/?lang=en#dagens">In English</a></div>`,
+      `<p>Beställ <a href="#">här</a> via Weiq eller scanna QR-koden.</p>`,
+      `</div>`,
+      `</div>`,
+    ].join("");
+  }
+
+  function dagens(...panels) {
+    const dom = new JSDOM(`<div id="dagens">${panels.join("")}</div>`);
+    return dom.window.document.querySelector("#dagens");
+  }
+
+  const gangtappen = {
+    venue: "Gängtappen",
+    area: "Dockan",
+    address: "Stora Varvsgatan 11",
+    date: "måndag, 14/12, 2026",
+  };
+
+  const kvartetten = venuePanel({
+    venue: "Kvartetten",
+    area: "Hyllie",
+    address: "Skrivaregatan 21",
+    date: "måndag, 14/12, 2026",
+    dishes: `<div>Krämig risoni med svamp och rostad blomkål</div>`,
+    price: "135<!-- -->kr",
+  });
+
+  it("reads the dishes that follow the date line in the page's nested markup", async () => {
+    const container = dagens(
+      venuePanel({
+        ...gangtappen,
+        dishes: `<div>Lasagne med sallad och vitlöksdressing </div><div><span class="text-green-400">Vegetarisk:</span> <div>Grönsakslasagne med sallad <br /><br />välkommen </div></div>`,
+        price: "135<!-- -->kr",
+      }),
+      kvartetten,
+    );
+
+    const lunches = await parser.extractGangtappenMenu(container);
+
+    expect(
+      lunches.map(({ name, price, weekday, week }) => ({
+        name,
+        price,
+        weekday,
+        week,
+      })),
+    ).toEqual([
+      {
+        name: "Lasagne med sallad och vitlöksdressing",
+        price: 135,
+        weekday: "måndag",
+        week: 51,
+      },
+      {
+        name: "Grönsakslasagne med sallad",
+        price: 135,
+        weekday: "måndag",
+        week: 51,
+      },
+    ]);
+  });
+
+  // On the live site 2026-12-15, Monday's row was the venue name and address
+  // as a 0 kr dish ("GängtappenDockanStora Varvsgatan 11"): what a panel
+  // with a date but no dish yields when the longest text block is taken.
+  it.each([
+    ["nor a price", "kr"],
+    ["but still a price", "135<!-- -->kr"],
+  ])(
+    "returns no lunch while the Gängtappen panel has a date and no dish %s",
+    async (_label, price) => {
+      const container = dagens(
+        venuePanel({ ...gangtappen, dishes: `<div></div>`, price }),
+        kvartetten,
+      );
+
+      const lunches = await parser.extractGangtappenMenu(container);
+
+      expect(lunches).toEqual([]);
+    },
+  );
+
   it("extracts correct week number from date", () => {
     const dom = new JSDOM(`
       <div>
