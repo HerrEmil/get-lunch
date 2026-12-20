@@ -2,7 +2,7 @@
  * Unit tests for BaseParser, ParserFactory, NiagaraParser, and parser interfaces
  */
 
-import { describe, it, expect, beforeAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { BaseParser } from "./base-parser.mjs";
 import { NiagaraParser } from "./niagara-parser.mjs";
 import { ParserFactory } from "./parser-factory.mjs";
@@ -183,6 +183,33 @@ describe("NiagaraParser", () => {
     const week = parser.getWeekNumber(new Date(2025, 0, 15));
     expect(week).toBeGreaterThanOrEqual(1);
     expect(week).toBeLessThanOrEqual(53);
+  });
+});
+
+describe("current week fallback", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // [year, month index, day, ISO week]. 2026 has 53 ISO weeks, so week 1 of
+  // 2027 starts on Monday 4 January.
+  it.each([
+    ["mid-year 2026", 2026, 5, 17, 25],
+    ["Thursday 24 December 2026", 2026, 11, 24, 52],
+    ["Monday 28 December 2026", 2026, 11, 28, 53],
+    ["Thursday 31 December 2026", 2026, 11, 31, 53],
+    ["Friday 1 January 2027", 2027, 0, 1, 53],
+    ["Saturday 2 January 2027", 2027, 0, 2, 53],
+    ["Sunday 3 January 2027", 2027, 0, 3, 53],
+    ["Monday 4 January 2027", 2027, 0, 4, 1],
+    ["mid-year 2027", 2027, 5, 16, 24],
+  ])("is the ISO week on %s", (_label, year, month, day, week) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(year, month, day, 12) });
+
+    const parser = new MockParser();
+    expect(parser._getCurrentWeek()).toBe(week);
+    expect(parser.createLunchObject({ name: "Lunch" }).week).toBe(week);
+    expect(createLunchObject({ name: "Lunch" }).week).toBe(week);
   });
 });
 

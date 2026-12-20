@@ -5,6 +5,7 @@
 
 import { createRestaurantLogger } from "../lib/enhanced-logger.mjs";
 import { validateLunches } from "../lib/data-validator.mjs";
+import { getCurrentWeek } from "./parser-interfaces.mjs";
 
 let _JSDOM;
 async function loadJSDOM() {
@@ -266,10 +267,7 @@ export class BaseParser {
    * @returns {number} Current week number
    */
   _getCurrentWeek() {
-    const now = new Date();
-    const startOfYear = new Date(now.getFullYear(), 0, 1);
-    const days = Math.floor((now - startOfYear) / (24 * 60 * 60 * 1000));
-    return Math.ceil((days + startOfYear.getDay() + 1) / 7);
+    return getCurrentWeek();
   }
 
   /**
