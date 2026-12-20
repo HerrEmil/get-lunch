@@ -2,19 +2,25 @@
  * Restaurang Varv Parser
  * Extends BaseParser to extract lunch menu data from Restaurang Varv
  *
- * Varv's Squarespace page has been published with the week heading as an <h1>
- * and, later, as an <h2>, so both are searched for "Lunch menu week <n>".
+ * Varv's Squarespace page currently publishes lunch in section#varv-lunch: an
+ * <h2> "Varv’s Lunch Week <n>", the price in the intro text ("Lunch 165kr") and
+ * one .varv-menu-group per day (<h3> day name, dishes in a list). The evening
+ * menu uses the same markup in section#varv-dinner, so group and intro
+ * selectors must stay scoped to #varv-lunch.
  *
- * The lunch price is only read from a heading that explicitly names it
- * ("Lunch for 145" / "Lunch 145 kr"). The page's Breakfast and Coffee sections
- * carry prices of their own, and those must never be mistaken for the lunch
- * price. When no lunch price is published at all, no lunches are emitted
- * rather than emitting rows with a fabricated 0 kr.
+ * Earlier layouts are still supported: "Lunch menu week <n>" in an <h1> or
+ * <h2>, then an <h2> per day followed by <p> dishes.
+ *
+ * The lunch price is only read from a heading or lunch intro that explicitly
+ * names it ("Lunch for 145" / "Lunch 145 kr"). The page's other sections
+ * (evening menu, breakfast, coffee) carry prices of their own, and those must
+ * never be mistaken for the lunch price. When no lunch price is published at
+ * all, no lunches are emitted rather than emitting rows with a fabricated 0 kr.
  */
 
 import { BaseParser } from "./base-parser.mjs";
 
-const WEEK_PATTERN = /Lunch menu week\s+(\d+)/i;
+const WEEK_PATTERN = /Lunch (?:menu )?week\s+(\d+)/i;
 
 const PRICE_PATTERNS = [/Lunch for\s+(\d+)/i, /Lunch\s+(\d+)\s*(?:kr|:-)/i];
 
@@ -103,7 +109,7 @@ export class VarvParser extends BaseParser {
   }
 
   /**
-   * Extract week number from H1/H2 containing "Lunch menu week"
+   * Extract week number from H1/H2 containing "Lunch week" or "Lunch menu week"
    */
   extractWeekNumber(document) {
     const headings = this.safeQuery(document, "h1, h2", true);
@@ -120,15 +126,20 @@ export class VarvParser extends BaseParser {
   }
 
   /**
-   * Extract the lunch price from a H1/H2 that explicitly names it
+   * Extract the lunch price from a H1/H2 or the lunch section's intro text,
+   * when it explicitly names it
    * @returns {number|null} Price, or null when no lunch price is published
    */
   extractPrice(document) {
-    const headings = this.safeQuery(document, "h1, h2", true);
-    if (!headings) return null;
+    const candidates = this.safeQuery(
+      document,
+      "h1, h2, #varv-lunch .varv-menu-intro-body",
+      true,
+    );
+    if (!candidates) return null;
 
-    for (const heading of headings) {
-      const text = this.extractText(heading);
+    for (const candidate of candidates) {
+      const text = this.extractText(candidate);
       for (const pattern of PRICE_PATTERNS) {
         const match = text.match(pattern);
         if (match) {
@@ -141,10 +152,29 @@ export class VarvParser extends BaseParser {
   }
 
   /**
-   * Extract dishes grouped by day from H2 day headers and following P elements
+   * Extract dishes grouped by day from the lunch section's day groups, or from
+   * H2 day headers and following P elements in the earlier layouts
    */
   extractDayDishes(document) {
     const dayDishes = [];
+
+    const groups = this.safeQuery(
+      document,
+      "#varv-lunch .varv-menu-group",
+      true,
+    );
+    for (const group of groups ?? []) {
+      const dayName = this.extractText(group.querySelector("h3")).toLowerCase();
+      const weekday = ENGLISH_TO_SWEDISH[dayName];
+      const dishes = [...group.querySelectorAll(".varv-menu-description")]
+        .map((dish) => this.extractText(dish))
+        .filter(Boolean);
+
+      if (weekday && dishes.length > 0) {
+        dayDishes.push({ weekday, dishes });
+      }
+    }
+    if (dayDishes.length > 0) return dayDishes;
 
     const headings = this.safeQuery(document, "h2", true);
     if (!headings) return dayDishes;

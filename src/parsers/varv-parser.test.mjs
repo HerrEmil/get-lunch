@@ -14,6 +14,98 @@ function createParser() {
   return parser;
 }
 
+// Lunch and evening sections verbatim from https://varvmalmo.com/menu, week 51 2026
+const MOCK_HTML = `
+<section class="varv-web-menu" id="varv-lunch" aria-labelledby="varv-lunch-heading">
+  <div class="varv-menu-intro">
+    <h2 class="varv-menu-eyebrow" id="varv-lunch-heading">Varv’s Lunch Week 51</h2>
+    <div class="varv-menu-intro-body"><p class="varv-menu-intro-copy">Our lunch restaurant is open every weekday, <em>11.30–13.30.</em><br>All Lunches include salad &amp; bread + coffee to take away<br><em>Lunch 165kr</em></p></div>
+    <a class="varv-book-link" href="https://www.varvmalmo.com/booking" aria-label="Book lunch">Book here</a>
+  </div>
+  <div class="varv-menu-groups">
+    <div class="varv-menu-group">
+      <h3>Monday</h3>
+      <ul class="varv-menu-items">
+        <li><span class="varv-menu-description">Beef tartare, Dijon mayonnaise, celery, pine nuts, fries</span></li>
+        <li><span class="varv-menu-description">Gnocchi, tomato sauce, stracciatella, basil, olives</span></li>
+      </ul>
+    </div>
+    <div class="varv-menu-group">
+      <h3>Tuesday</h3>
+      <ul class="varv-menu-items">
+        <li><span class="varv-menu-description">Meatballs, potatoes, cucumber, lingonberry, pepper sauce</span></li>
+        <li><span class="varv-menu-description">Farrotto, trumpet mushroom, chives, parmesan, rocket</span></li>
+      </ul>
+    </div>
+    <div class="varv-menu-group">
+      <h3>Wednesday</h3>
+      <ul class="varv-menu-items">
+        <li><span class="varv-menu-description">Pollock, savoy cabbage, potato, butter sauce, dill, chives</span></li>
+        <li><span class="varv-menu-description">Hummus, pointed cabbage, harissa butter, almond, mint</span></li>
+      </ul>
+    </div>
+    <div class="varv-menu-group">
+      <h3>Thursday</h3>
+      <ul class="varv-menu-items">
+        <li><span class="varv-menu-description">Duck leg, Puy lentils, tarragon, shallots, mustard, cornichons</span></li>
+        <li><span class="varv-menu-description">Pasta casarecce, parmesan sauce, artichoke, oregano</span></li>
+      </ul>
+    </div>
+    <div class="varv-menu-group">
+      <h3>Friday</h3>
+      <ul class="varv-menu-items">
+        <li><span class="varv-menu-description">Schnitzel, potatoes, peas, Café de Paris, gravy</span></li>
+        <li><span class="varv-menu-description">Puy lentils, pumpkin purée, braised endive, parsley</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section class="varv-web-menu" id="varv-dinner" aria-labelledby="varv-dinner-heading">
+  <div class="varv-menu-intro">
+    <h2 class="varv-menu-eyebrow" id="varv-dinner-heading">Varv’s Evening Menu</h2>
+    <div class="varv-menu-intro-body"><p class="varv-menu-intro-copy">Our evening restaurant is open every <em>Wednesday – Saturday, 17.00 – 22.00.</em> Join us and enjoy our evening menu limited special, <em>350kr for three courses.</em></p></div>
+    <a class="varv-book-link" href="https://www.varvmalmo.com/booking" aria-label="Book dinner">Book here</a>
+  </div>
+  <div class="varv-menu-groups">
+    <div class="varv-menu-group">
+      <h3>Snacks</h3>
+      <ul class="varv-menu-items">
+        <li><span class="varv-menu-description">Charcuterie, feferoni</span> <em class="varv-menu-price">75</em></li>
+        <li><span class="varv-menu-description">Olives</span> <em class="varv-menu-price">55</em></li>
+        <li><span class="varv-menu-description">Anchovies, grilled bread, lemon</span> <em class="varv-menu-price">95</em></li>
+        <li><span class="varv-menu-description">Duck rillette, mustard, cornichons &amp; shallots</span> <em class="varv-menu-price">95</em></li>
+      </ul>
+    </div>
+    <div class="varv-menu-group">
+      <h3>Starters <em class="varv-menu-price">110kr</em></h3>
+      <ul class="varv-menu-items">
+        <li><span class="varv-menu-description">Hamachi, green apple, kohlrabi</span></li>
+        <li><span class="varv-menu-description">Fresh goat’s cheese, leeks, pine nuts, sauce grenobloise</span></li>
+        <li><span class="varv-menu-description">Beef tartare, marrow emulsion, rye, mustard seeds, feta</span></li>
+      </ul>
+    </div>
+    <div class="varv-menu-group">
+      <h3>Main Course <em class="varv-menu-price">245kr</em></h3>
+      <ul class="varv-menu-items">
+        <li><span class="varv-menu-description">Onglet, Hasselback potatoes, salad, pepper sauce</span></li>
+        <li><span class="varv-menu-description">Char, fennel, tomato, mussels</span></li>
+        <li><span class="varv-menu-description">Mushroom-stuffed potato dumpling, porcini sauce, kale</span></li>
+        <li><span class="varv-menu-description">Beef tartare, marrow emulsion, rye, mustard seeds, feta &amp; fries</span></li>
+      </ul>
+    </div>
+    <div class="varv-menu-group">
+      <h3>Dessert <em class="varv-menu-price">95kr</em></h3>
+      <ul class="varv-menu-items">
+        <li><span class="varv-menu-description">Apple, roasted oats, vanilla cream, almond cake</span></li>
+        <li><span class="varv-menu-description">Baked chocolate, cherry, sour cream</span></li>
+        <li><span class="varv-menu-description">Pain d’épices, blue cornflower, fig jam, walnuts</span></li>
+        <li><span class="varv-menu-description">Three cheeses, marmalade, crispbread</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+`;
+
 let JSDOM;
 
 beforeAll(async () => {
@@ -244,6 +336,38 @@ describe("VarvParser", () => {
     expect(lunches[0].price).toBe(165);
     expect(lunches[0].week).toBe(32);
     expect(lunches[0].weekday).toBe("måndag");
+  });
+
+  it("reads the varv-lunch section and nothing from the evening menu", async () => {
+    const dom = new JSDOM(MOCK_HTML);
+    parser.fetchDocument = () => Promise.resolve(dom.window.document);
+
+    const lunches = await parser.parseMenu();
+
+    expect(lunches.map(({ weekday, name }) => [weekday, name])).toEqual([
+      ["måndag", "Beef tartare, Dijon mayonnaise, celery, pine nuts, fries"],
+      ["måndag", "Gnocchi, tomato sauce, stracciatella, basil, olives"],
+      ["tisdag", "Meatballs, potatoes, cucumber, lingonberry, pepper sauce"],
+      ["tisdag", "Farrotto, trumpet mushroom, chives, parmesan, rocket"],
+      ["onsdag", "Pollock, savoy cabbage, potato, butter sauce, dill, chives"],
+      ["onsdag", "Hummus, pointed cabbage, harissa butter, almond, mint"],
+      [
+        "torsdag",
+        "Duck leg, Puy lentils, tarragon, shallots, mustard, cornichons",
+      ],
+      ["torsdag", "Pasta casarecce, parmesan sauce, artichoke, oregano"],
+      ["fredag", "Schnitzel, potatoes, peas, Café de Paris, gravy"],
+      ["fredag", "Puy lentils, pumpkin purée, braised endive, parsley"],
+    ]);
+    expect(lunches.every(({ week }) => week === 51)).toBe(true);
+    expect(lunches.every(({ price }) => price === 165)).toBe(true);
+  });
+
+  it("emits no lunches when only the evening menu has prices", async () => {
+    const dom = new JSDOM(MOCK_HTML.replace("<em>Lunch 165kr</em>", ""));
+    parser.fetchDocument = () => Promise.resolve(dom.window.document);
+
+    await expect(parser.parseMenu()).resolves.toEqual([]);
   });
 
   it("returns correct getName and getUrl", () => {
