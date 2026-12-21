@@ -54,8 +54,12 @@ provider:
 
 functions:
   # Data Collection Lambda (weekly scheduled).
-  # jsdom + pdfjs-dist are kept external to the bundle and shipped via
-  # node_modules patterns below (lazy-imported at parser call sites).
+  # jsdom + pdfjs-dist + tesseract.js are kept external to the bundle and
+  # shipped via node_modules patterns below (lazy-imported at parser call
+  # sites). tesseract.js and its Swedish traineddata (OCR for the Kockum menu
+  # image) roughly double the zip, 3.75 MB -> 7.28 MB; .perf-budgets.json caps
+  # this function at 8 MB (apiServer stays at 5 MB). The OCR peaks around
+  # 200 MB RSS and takes ~2 s, well inside the memory and timeout below.
   dataCollector:
     handler: dist/data-collector/index.handler
     timeout: 300
@@ -241,7 +245,7 @@ package:
   # front of the include rules — so the includes re-added the very files the
   # excludes were meant to strip, and dataCollector shipped 90 sourcemaps,
   # 60 READMEs and 190 .ts sources: 1.23 MB of dead weight that left only
-  # 0.26 MB of headroom under the 5 MB cap and blocked the jsdom 30 bump.
+  # 0.26 MB of headroom under the then 5 MB cap and blocked the jsdom 30 bump.
   # Measured on osls 4.0.0, 2 reps per cell, zip read with python zipfile:
   #   service `!**/x` + function `!**/x`  -> 4,970,896 B, 1713 files, 90 maps
   #   service absent  + function `!**/x`  -> 3,660,164 B, 1348 files,  0 maps

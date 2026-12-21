@@ -1,8 +1,8 @@
 {
-  "$comment": "Backend tier perf budgets (Lambda zipped). 5 MB hard cap per function.",
+  "$comment": "Backend tier perf budgets (Lambda zipped). 5 MB hard cap for apiServer (cold start is user-facing). dataCollector is scheduled, not user-facing, and carries tesseract.js + Swedish traineddata (~3.7 MB) for the Kockum menu image, so its cap is 8 MB.",
   "lambdaZips": [
     { "path": ".serverless/apiServer.zip", "maxBytes": 5242880 },
-    { "path": ".serverless/dataCollector.zip", "maxBytes": 5242880 }
+    { "path": ".serverless/dataCollector.zip", "maxBytes": 8388608 }
   ],
   "ttfb": {
     "warmMs": 200,
