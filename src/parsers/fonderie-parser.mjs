@@ -33,11 +33,12 @@ export class FonderieParser extends BaseParser {
       const document = await this.fetchDocument();
 
       const week = this.extractWeekNumber(document);
+      const weekdays = this.extractServingDays(document);
       const dishes = this.extractWeeklyDishes(document);
 
       const lunches = [];
       for (const { name, description, price } of dishes) {
-        for (const weekday of SWEDISH_WEEKDAYS) {
+        for (const weekday of weekdays) {
           lunches.push(
             this.createLunchObject({
               name,
@@ -63,7 +64,9 @@ export class FonderieParser extends BaseParser {
   }
 
   /**
-   * Extract week number from H1 matching /LE LUNCH v\.(\d+)/
+   * Extract week number from the H1 "LE LUNCH v.14". Holiday menus span
+   * several weeks ("LE LUNCH v.52+53"): use the current week when the heading
+   * lists it, otherwise the first one.
    */
   extractWeekNumber(document) {
     const headings = this.safeQuery(document, "h1", true);
@@ -71,13 +74,31 @@ export class FonderieParser extends BaseParser {
 
     for (const h1 of headings) {
       const text = this.extractText(h1);
-      const match = text.match(/LE LUNCH v\.(\d+)/i);
+      const match = text.match(/LE LUNCH v\.\s*(\d+(?:\s*[+&]\s*\d+)*)/i);
       if (match) {
-        return parseInt(match[1]);
+        const weeks = match[1].match(/\d+/g).map(Number);
+        const currentWeek = this._getCurrentWeek();
+        return weeks.includes(currentWeek) ? currentWeek : weeks[0];
       }
     }
 
     return this._getCurrentWeek();
+  }
+
+  /**
+   * Weekdays the lunch is served, from the "Serveras måndag till onsdag" line
+   * under the heading (the range shrinks in holiday weeks). All five weekdays
+   * when the page does not state a range.
+   */
+  extractServingDays(document) {
+    const days = SWEDISH_WEEKDAYS.join("|");
+    const range = new RegExp(`serveras\\s+(${days})\\s+till\\s+(${days})`, "i");
+    const match = (document.body?.textContent || "").match(range);
+    if (!match) return SWEDISH_WEEKDAYS;
+
+    const from = SWEDISH_WEEKDAYS.indexOf(match[1].toLowerCase());
+    const to = SWEDISH_WEEKDAYS.indexOf(match[2].toLowerCase());
+    return from <= to ? SWEDISH_WEEKDAYS.slice(from, to + 1) : SWEDISH_WEEKDAYS;
   }
 
   /**

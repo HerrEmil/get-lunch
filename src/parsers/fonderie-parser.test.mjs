@@ -255,6 +255,44 @@ describe("FonderieParser", () => {
     });
   });
 
+  it("only creates lunches for the weekdays the page says lunch is served", async () => {
+    const dom = new JSDOM(`
+      <html><body>
+        <h1>LE LUNCH v.52+53</h1>
+        <p><strong>Serveras måndag till onsdag 11:30 – 15:00</strong></p>
+        <h4>VECKANS LUNCH</h4>
+        <p><strong>Bouillabaisse – 195</strong></p>
+        <p>Bouillabaisse med torsk, lax &amp; blåmusslor</p>
+        <p>Alla rätter serveras med smörslungad potatis</p>
+      </body></html>
+    `);
+    parser.fetchDocument = async () => dom.window.document;
+
+    const lunches = await parser.parseMenu();
+
+    expect(lunches.map((l) => l.weekday)).toEqual([
+      "måndag",
+      "tisdag",
+      "onsdag",
+    ]);
+  });
+
+  it("picks the current week from a heading that spans several weeks", () => {
+    const dom = new JSDOM(`
+      <html><body>
+        <h1>LE LUNCH v.52+53</h1>
+      </body></html>
+    `);
+    const document = dom.window.document;
+
+    parser._getCurrentWeek = () => 53;
+    expect(parser.extractWeekNumber(document)).toBe(53);
+
+    // Not one of the listed weeks: fall back to the first.
+    parser._getCurrentWeek = () => 2;
+    expect(parser.extractWeekNumber(document)).toBe(52);
+  });
+
   it("returns empty array when no VECKANS heading found", () => {
     const dom = new JSDOM(`
       <html><body>
