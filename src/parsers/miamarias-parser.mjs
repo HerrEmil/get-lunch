@@ -18,6 +18,12 @@ import { BaseParser } from "./base-parser.mjs";
 const WEEKDAYS = ["måndag", "tisdag", "onsdag", "torsdag", "fredag"];
 const CATEGORIES = ["fisk", "kött", "vegetariskt"];
 
+// On a closed day the site keeps that day's dishes in the markup but hides
+// their containers with Elementor's visibility classes, under a visible
+// "Stängt!" heading. jsdom applies no CSS, so the parser has to skip them.
+const HIDDEN_ON_ALL_DEVICES =
+  ".elementor-hidden-desktop.elementor-hidden-tablet.elementor-hidden-mobile";
+
 export class MiaMariasParser extends BaseParser {
   constructor(config = {}) {
     super({
@@ -130,6 +136,8 @@ export class MiaMariasParser extends BaseParser {
     let pendingDish = null;
 
     for (const el of panel.querySelectorAll("h2, p")) {
+      if (el.closest(HIDDEN_ON_ALL_DEVICES)) continue;
+
       const text = el.textContent?.trim();
       if (!text) continue;
 

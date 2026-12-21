@@ -296,6 +296,44 @@ describe("MiaMariasParser", () => {
       );
     });
 
+    it("skips dishes the site hides on a closed day", () => {
+      // Live markup for a closed day: a visible "Stängt!" heading, with the
+      // day's dish containers still in the page but hidden on every device.
+      const hidden =
+        "e-con-full elementor-hidden-desktop elementor-hidden-laptop elementor-hidden-tablet elementor-hidden-mobile e-flex";
+      const dom = new JSDOM(`
+        <div>
+          <h2>Vecka 52</h2>
+          <div class="e-n-tabs">
+            <div class="e-n-tabs-heading">
+              <button><span class="e-n-tab-title-text">Tisdag</span></button>
+              <button><span class="e-n-tab-title-text">Onsdag</span></button>
+            </div>
+            <div class="e-n-tabs-content">
+              <div>
+                <div class="e-con-full"><h2>Fisk</h2><p>Tis fisk</p><p>130:-</p></div>
+                <div class="e-con-full elementor-hidden-mobile"><h2>Kött</h2><p>Tis kött</p><p>130:-</p></div>
+              </div>
+              <div>
+                <div class="e-con-full"><h2>Stängt!</h2></div>
+                <div class="${hidden}"><h2>Fisk</h2><p>Ons fisk</p><p>130:-</p></div>
+                <div class="${hidden}"><h2>Kött</h2><p>Ons kött</p><p>130:-</p></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `);
+
+      const lunches = parser.extractMenu(dom.window.document);
+
+      // Tuesday keeps both dishes (one is hidden on mobile only); Wednesday
+      // yields nothing.
+      expect(lunches.map((l) => `${l.weekday} ${l.name}`)).toEqual([
+        "tisdag Fisk",
+        "tisdag Kött",
+      ]);
+    });
+
     it("skips tabs whose title contains no weekday name", () => {
       const dom = new JSDOM(`
         <div>
