@@ -82,8 +82,9 @@ export class FonderieParser extends BaseParser {
 
   /**
    * Extract weekly dishes from the VECKANS section.
-   * Supports two layouts:
+   * Supports three layouts:
    *  - single <p> per dish: "<strong>Name – 195</strong><br>Description"
+   *  - pairs of <p> elements: first = dish name + price, second = description
    *  - pairs of <p> elements: first = dish name, second = description + price
    */
   extractWeeklyDishes(document) {
@@ -112,7 +113,10 @@ export class FonderieParser extends BaseParser {
     // Single-paragraph dishes are emitted directly; other non-empty lines are
     // collected for pair parsing, with a null break so pairs never span a
     // single-paragraph dish.
+    // Each entry is { text, gapBefore }; gapBefore marks an empty spacer <p>
+    // between this line and the previous one.
     const paragraphs = [];
+    let gap = false;
     let sibling = veckansHeading.nextElementSibling;
     while (sibling) {
       const tag = sibling.tagName.toLowerCase();
@@ -123,10 +127,14 @@ export class FonderieParser extends BaseParser {
         if (single) {
           dishes.push(single);
           paragraphs.push(null);
+          gap = false;
         } else {
           const text = this.extractText(sibling);
           if (text) {
-            paragraphs.push(text);
+            paragraphs.push({ text, gapBefore: gap });
+            gap = false;
+          } else {
+            gap = true;
           }
         }
       }
@@ -134,28 +142,46 @@ export class FonderieParser extends BaseParser {
       sibling = sibling.nextElementSibling;
     }
 
-    // Parse pairs of paragraphs: name + description with price
-    // Skip lines that are general notes (e.g., "Alla rätter serveras med...")
+    // Parse the remaining lines. Lines without a price that are not part of a
+    // dish are general notes (e.g., "Alla rätter serveras med...") and skipped.
     let i = 0;
-    while (i < paragraphs.length - 1) {
-      const nameLine = paragraphs[i];
-      const descLine = paragraphs[i + 1];
-      if (nameLine === null || descLine === null) {
+    while (i < paragraphs.length) {
+      const first = paragraphs[i];
+      if (first === null) {
         i += 1;
         continue;
       }
+      const second = i + 1 < paragraphs.length ? paragraphs[i + 1] : null;
 
-      const priceMatch = descLine.match(PRICE_RE);
+      // Price on the first line: "Name – 195", description in the next <p>
+      // (unless that one is separated by a spacer or is itself a priced line).
+      const firstPrice = first.text.match(PRICE_RE);
+      if (firstPrice) {
+        const name = first.text.replace(PRICE_RE, "").trim();
+        const hasDescription =
+          second !== null && !second.gapBefore && !PRICE_RE.test(second.text);
+        if (name) {
+          dishes.push({
+            name,
+            description: hasDescription ? second.text : "",
+            price: parseInt(firstPrice[1]),
+          });
+        }
+        i += hasDescription ? 2 : 1;
+        continue;
+      }
 
-      if (priceMatch) {
+      // Price on the second line: "Name" then "description – 195 kr"
+      const secondPrice = second !== null ? second.text.match(PRICE_RE) : null;
+      if (secondPrice) {
         dishes.push({
-          name: nameLine,
-          description: descLine.replace(PRICE_RE, "").trim(),
-          price: parseInt(priceMatch[1]),
+          name: first.text,
+          description: second.text.replace(PRICE_RE, "").trim(),
+          price: parseInt(secondPrice[1]),
         });
         i += 2;
       } else {
-        // Not a dish pair, skip this line
+        // Not a dish, skip this line
         i += 1;
       }
     }
