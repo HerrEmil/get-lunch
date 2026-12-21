@@ -783,6 +783,37 @@ describe("KockumParser", () => {
         }
       });
 
+      it("serves the all-week dishes only on the days the menu lists (week 52 2026)", () => {
+        // The Christmas-week image stops at onsdag; the restaurant is closed
+        // torsdag and fredag.
+        const rows = parser.parseOcrMenuLines([
+          "VECKA 52 2026",
+          "136 kr",
+          "MÅNDAG",
+          "Nötfärsbiffar med kapris, rödbetor, dijoncrème & skysås",
+          "",
+          "TISDAG",
+          "Biff stroganoff, saltgurka, crème fraiche, kastanjechampinjoner & persilja",
+          "",
+          "ONSDAG",
+          "Delar av vårt julbord",
+          "",
+          "VECKANS VEGETARISKA",
+          "Grillad halloumi med ratatouille, aioli & rostade fröer",
+          "",
+          "FreDa med personal önskar en god jul!",
+          "Vi öppnar som vanligt med lunch torsdag den 7 januari.",
+        ]);
+        expect(rows.map((l) => `${l.weekday}: ${l.name.split(/[ ,]/)[0]}`)).toEqual([
+          "måndag: Nötfärsbiffar",
+          "tisdag: Biff",
+          "onsdag: Delar",
+          "måndag: Grillad",
+          "tisdag: Grillad",
+          "onsdag: Grillad",
+        ]);
+      });
+
       it("reads price and week from the image text", () => {
         expect(lunches.every((l) => l.price === 136)).toBe(true);
         expect(lunches.every((l) => l.week === 51)).toBe(true);

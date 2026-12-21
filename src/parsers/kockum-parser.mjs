@@ -590,10 +590,23 @@ export class KockumParser extends BaseParser {
         name: text,
         description: "",
         bold,
+        allWeek: !currentWeekday,
         days: currentWeekday ? [currentWeekday] : SWEDISH_WEEKDAYS,
         dietary: allWeekDietary ?? [],
       };
       dishes.push(group);
+    }
+
+    // All-week dishes are served on the days that have a dish of their own:
+    // a holiday week lists fewer weekdays (week 52 2026 stops at onsdag) and
+    // the restaurant is closed on the rest.
+    const openDays = SWEDISH_WEEKDAYS.filter((day) =>
+      dishes.some((dish) => !dish.allWeek && dish.days.includes(day)),
+    );
+    if (openDays.length > 0) {
+      for (const dish of dishes) {
+        if (dish.allWeek) dish.days = openDays;
+      }
     }
 
     return this.expandDishes(dishes, week, price);
