@@ -13,7 +13,7 @@ on:
       - "docs/**"
 
 # Backend tier: no Lighthouse. Two checks:
-#   1. Lambda zip size cap (5 MB per function — gated by .perf-budgets.json).
+#   1. Lambda zip size cap (per function, set in .perf-budgets.json).
 #   2. Cold-start p95 ≤700 ms — enforced by ttfb.yml synthetic cron.
 # Packaging runs without AWS credentials (no deploy). serverless-domain-manager
 # does its work at deploy time, not package time, so DOMAIN_ROUTE53_HOSTED_ZONE_ID
