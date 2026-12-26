@@ -4,7 +4,7 @@ Serverless lunch menu aggregator for restaurants in Malmö's Västra Hamnen. Scr
 
 ## Supported restaurants
 
-Fonderie · Holy Greens · ICA Maxi · Kockum Fritid · Kontrast · Laziza · MiaMarias · Niagara · P2 · Spill · Taste · Ubåtshallen · Varv
+COMO · Holy Greens · ICA Maxi · Kockum Fritid · Kolga · Kontrast · La Fonderie · Laziza · Lokal 12 · Lokal 17 · MiaMarias · Niagara · P2 · PAPI · Spill · Taste · Ubåtshallen · Varv
 
 ## Setup
 
@@ -30,13 +30,7 @@ yarn test:api         # API server tests
 
 ## Deployment
 
-Serverless configurations live in `infrastructure/`.
-
-```bash
-yarn deploy           # Default stage
-yarn deploy:dev       # Dev
-yarn deploy:prod      # Prod
-```
+The Serverless configuration is `serverless.yml`. A push to `main` deploys the prod stage through GitHub Actions (`.github/workflows/deploy.yml`).
 
 ## Architecture
 
