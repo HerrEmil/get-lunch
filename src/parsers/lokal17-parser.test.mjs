@@ -116,6 +116,25 @@ describe("Lokal17Parser", () => {
     }
   });
 
+  it("drops the English line after a dish that ends in a decomposed é", () => {
+    // Week 51 2026 PDF: "potatispuré" is emitted as "pure" + U+0301, and
+    // Thursday was stored as "Spätta-…-potatispuré Plaice-remoulade-green
+    // pea-potato purée".
+    const text =
+      "LUNCH VECKA 51  Torsdag/ Thursday   150kr  " +
+      "Spätta-remoulade-ärta-potatispure\u0301  " +
+      "Plaice-remoulade-green pea-potato pure\u0301e  " +
+      "Fredag/ Friday   160kr  Halstrad råbiff-betor-senapsemulsion-lök- pommes  " +
+      "Steak tartar-beets-mustard emulsion-onion-french fries  Alltid hos Lokal 17";
+
+    const lunches = parser.parseMenuText(parser._fixUmlautGlyphs(text));
+
+    expect(lunches.map((l) => [l.weekday, l.name])).toEqual([
+      ["torsdag", "Spätta-remoulade-ärta-potatispuré"],
+      ["fredag", "Halstrad råbiff-betor-senapsemulsion-lök- pommes"],
+    ]);
+  });
+
   it("returns empty array for text with no menu items", () => {
     const lunches = parser.parseMenuText("Nothing here");
     expect(lunches).toHaveLength(0);

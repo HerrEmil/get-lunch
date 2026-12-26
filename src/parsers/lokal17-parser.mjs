@@ -126,10 +126,12 @@ export class Lokal17Parser extends BaseParser {
    * letter ("A=" → "Ä") and an alternate "f" glyph ("con=iterad" →
    * "confiterad", observed live 2026-08-10). The PDF contains no legitimate
    * "=" characters, so a vowel followed by "=" collapses to its umlaut form
-   * and any remaining "=" decodes as "f".
+   * and any remaining "=" decodes as "f". Other accents arrive decomposed
+   * ("pure" + U+0301 for "puré") and are composed again.
    */
   _fixUmlautGlyphs(text) {
     return text
+      .normalize("NFC")
       .replace(/A=/g, "Ä")
       .replace(/O=/g, "Ö")
       .replace(/a=/g, "ä")
@@ -181,7 +183,7 @@ export class Lokal17Parser extends BaseParser {
       // Remove English translation line (typically in italics/second line)
       // The Swedish dish is first, English follows
       const lines = dishText
-        .split(/(?<=[a-zåäö])\s+(?=[A-Z])/)
+        .split(/(?<=\p{Ll})\s+(?=[A-Z])/u)
         .filter((l) => l.trim().length > 0);
 
       // Take the first meaningful line as the Swedish dish name
