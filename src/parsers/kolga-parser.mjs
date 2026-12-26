@@ -85,8 +85,10 @@ export class KolgaParser extends BaseParser {
    * weekday(s) from each `<h3>` header and attaching every following dish row
    * to it. Rows without a resolved weekday or without a title are skipped.
    * Rows without a price (Gastrogate sometimes leaves the price cell empty on
-   * one dish in a day block) get the most common price in the table; they are
-   * only dropped when no row in the table has a price.
+   * one dish in a day block) get the most common price in the table, as long
+   * as another row of their own day block has a price. A block with no price
+   * at all is a notice ("GOD JUL och GOTT NYTT ÅR!", "Vi ses igen den 7:e
+   * januari!"), not a menu, and is dropped.
    */
   extractLunches(document, week) {
     const lunches = [];
@@ -105,9 +107,11 @@ export class KolgaParser extends BaseParser {
 
     const rows = [];
     let currentWeekdays = [];
+    let block = 0;
     for (const node of nodes) {
       if (node.tagName.toLowerCase() === "h3") {
         currentWeekdays = this.headerToWeekdays(this.extractText(node));
+        block++;
         continue;
       }
 
@@ -126,12 +130,17 @@ export class KolgaParser extends BaseParser {
         name,
         price: priceMatch ? parseInt(priceMatch[1], 10) : null,
         weekdays: [...currentWeekdays],
+        block,
       });
     }
 
     const fallbackPrice = this.mostCommonPrice(rows);
+    const pricedBlocks = new Set(
+      rows.filter((row) => row.price).map((row) => row.block),
+    );
     for (const row of rows) {
-      const price = row.price ?? fallbackPrice;
+      const price =
+        row.price ?? (pricedBlocks.has(row.block) ? fallbackPrice : null);
       if (!price) {
         this.logger.warn("Skipping dish without any resolvable price", {
           name: row.name,

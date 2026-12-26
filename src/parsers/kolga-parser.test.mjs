@@ -176,6 +176,43 @@ describe("KolgaParser", () => {
     expect(flaskkarre.weekday).toBe("måndag");
   });
 
+  it("does not price a day block that has no priced row at all", async () => {
+    // Live 2026-12-21: Monday's block held two greetings and no price, and
+    // both were stored as 130 kr dishes with the whole-week block's price.
+    const html = `
+    <html><body>
+      <table class="table lunch_menu">
+        <thead class="lunch-day-header"><tr><th><h3>Måndag 21 december</h3></th></tr></thead>
+        <tbody class="lunch-day-content">
+          <tr class="lunch-menu-item">
+            <td class="td_title">GOD JUL och GOTT NYTT ÅR! önskar Hasse med personal</td>
+            <td class="td_price"><div class="price"></div></td>
+          </tr>
+          <tr class="lunch-menu-item">
+            <td class="td_title">Vi ses igen den 7:e januari!</td>
+            <td class="td_price"><div class="price"></div></td>
+          </tr>
+        </tbody>
+        <thead class="lunch-day-header"><tr><th><h3>Torsdag 24 december</h3></th></tr></thead>
+        <tbody class="lunch-day-content">
+          <tr class="lunch-menu-item">
+            <td class="td_title">Ärtsoppa eller Fisksoppa, pannkakor med sylt och grädde</td>
+            <td class="td_price"><strong class="price-tag">130 kr</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </body></html>
+    `;
+    const dom = new JSDOM(html);
+    parser.fetchDocument = async () => dom.window.document;
+
+    const lunches = await parser.parseMenu();
+
+    expect(lunches.map((l) => [l.weekday, l.name, l.price])).toEqual([
+      ["torsdag", "Ärtsoppa eller Fisksoppa, pannkakor med sylt och grädde", 130],
+    ]);
+  });
+
   it("drops all dishes only when no row in the table has a price", async () => {
     const html = `
     <html><body>
