@@ -322,13 +322,19 @@ function calculateDataFreshness(data) {
  * Inject lunch data into HTML template
  */
 function injectDataIntoHtml(html, dataWithMetadata) {
-  // Replace the empty lunches array with actual data
-  const lunchesJson = JSON.stringify(dataWithMetadata.lunches, null, 2);
+  // Replace the empty lunches array with actual data. The dish texts come
+  // from the restaurants' pages: "<" is escaped so a text containing
+  // "</script>" cannot end the inline script.
+  const lunchesJson = JSON.stringify(dataWithMetadata.lunches, null, 2).replace(
+    /</g,
+    "\\u003c",
+  );
 
-  // Replace the line "const lunches = [];" with actual data
+  // Replace the line "const lunches = [];" with actual data. A function
+  // replacer keeps "$&", "$'" and "$$" in a dish text literal.
   const updatedHtml = html.replace(
     /const lunches = \[\];/,
-    `const lunches = ${lunchesJson};`,
+    () => `const lunches = ${lunchesJson};`,
   );
 
   return updatedHtml;
