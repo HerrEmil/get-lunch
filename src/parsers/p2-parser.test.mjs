@@ -159,6 +159,38 @@ describe("P2Parser", () => {
     expect(lunches).toHaveLength(0);
   });
 
+  it("skips a closed day whose notice sits in the description", async () => {
+    // Captured from restaurangp2.se 2026-12-26 (Thursday 31 Dec): the category
+    // title stays and the closure notice replaces the dish text. The same
+    // shape on 24 Dec was stored as a 128 kr dish.
+    const dom = new JSDOM(`
+      <div id="menu">
+        <h3>Vecka 53</h3>
+        <div class="wednesday">
+          <div class="lunchmeny_container">
+            <span class="lunch_title">LOCAL</span>
+            <span class="lunch_price"></span>
+            <div class="lunch_desc">Schnitzel med kryddsmör, rödvinsås, rostade rotfrukter &amp; persilja</div>
+          </div>
+        </div>
+        <div class="thursday">
+          <div class="lunchmeny_container">
+            <span class="lunch_title">GREEN</span>
+            <span class="lunch_price"></span>
+            <div class="lunch_desc">Idag håller vi stängt och öppnar åter måndagen den 4 januari . vi önskar alla våra gäster ett gott nytt år </div>
+          </div>
+        </div>
+      </div>
+    `);
+    parser.fetchDocument = async () => dom.window.document;
+
+    const lunches = await parser.parseMenu();
+
+    expect(lunches.map((l) => [l.weekday, l.name])).toEqual([
+      ["onsdag", "LOCAL"],
+    ]);
+  });
+
   it("skips announcement rows that carry only a title", async () => {
     // Captured from restaurangp2.se 2026-08-10: an announcement rendered in
     // the same container markup as a dish, but with empty desc and price.

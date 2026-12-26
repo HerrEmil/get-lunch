@@ -73,6 +73,16 @@ export class P2Parser extends BaseParser {
           const description = this.extractText(descEl);
           const priceText = this.extractText(priceEl);
 
+          // On a closed day the category title stays ("GREEN") and the notice
+          // replaces the dish text: "Idag håller vi stängt och öppnar åter
+          // måndagen den 4 januari".
+          if (/stängt/i.test(description)) {
+            await this.logger.debug(`Skipping closure notice for ${weekday}`, {
+              description,
+            });
+            continue;
+          }
+
           // Announcements ("Idag bjuder vi alla på kaffe & nåt sött 🙂") are
           // rendered in the same container markup as dishes but carry only a
           // title — real dishes always have a description and/or a price.
