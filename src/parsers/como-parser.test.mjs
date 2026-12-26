@@ -215,6 +215,24 @@ describe("ComoParser", () => {
     expect(parser.extractWeekNumber(dom.window.document)).toBe(7);
   });
 
+  it("picks the current week from a heading that spans several weeks", () => {
+    // Live heading over Christmas 2026: one menu for weeks 52 and 53.
+    const dom = new JSDOM(
+      `<html><body><h2>Lunch v.52 &amp; 53 (11:30–14:00, M–F)</h2></body></html>`,
+    );
+
+    parser._getCurrentWeek = () => 53;
+    expect(parser.extractWeekNumber(dom.window.document)).toBe(53);
+
+    parser._getCurrentWeek = () => 52;
+    expect(parser.extractWeekNumber(dom.window.document)).toBe(52);
+
+    // A heading that does not list the current week is a stale or upcoming
+    // menu: keep its first week rather than relabelling it as this week's.
+    parser._getCurrentWeek = () => 2;
+    expect(parser.extractWeekNumber(dom.window.document)).toBe(52);
+  });
+
   it("extracts dishes with categories and prices", () => {
     const dom = new JSDOM(SAMPLE_HTML);
     const dishes = parser.extractDishes(dom.window.document);

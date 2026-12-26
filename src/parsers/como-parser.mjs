@@ -65,16 +65,20 @@ export class ComoParser extends BaseParser {
   }
 
   /**
-   * Extract week number from text matching "V.XX" or "Vecka XX"
+   * Extract week number from text matching "V.XX" or "Vecka XX". Holiday
+   * menus span several weeks ("Lunch v.52 & 53"): use the current week when
+   * the heading lists it, otherwise the first one.
    */
   extractWeekNumber(document) {
     const body = document.body;
     if (!body) return this._getCurrentWeek();
 
     const text = this.extractText(body);
-    const match = text.match(/(?:V\.|Vecka)\s*(\d+)/i);
+    const match = text.match(/(?:V\.|Vecka)\s*(\d+(?:\s*[+&]\s*\d+)*)/i);
     if (match) {
-      return parseInt(match[1]);
+      const weeks = match[1].match(/\d+/g).map(Number);
+      const currentWeek = this._getCurrentWeek();
+      return weeks.includes(currentWeek) ? currentWeek : weeks[0];
     }
 
     return this._getCurrentWeek();
