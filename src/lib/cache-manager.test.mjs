@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach, vi } from "vitest";
+import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 
 // Capture the command objects DynamoDB would receive so we can both drive
 // responses (for the read) and assert on writes (Put).
@@ -56,9 +56,12 @@ vi.mock("@aws-sdk/lib-dynamodb", () => {
   };
 });
 
-const { cacheLunchData, initializeDynamoClient } = await import(
-  "./cache-manager.mjs"
-);
+const {
+  cacheLunchData,
+  getCachedLunchData,
+  createCacheKey,
+  initializeDynamoClient,
+} = await import("./cache-manager.mjs");
 
 function lunch(weekday, name) {
   return { weekday, name, week: 25, place: "Kontrast", price: 125 };
@@ -188,5 +191,46 @@ describe("cacheLunchData merge/accumulate semantics", () => {
     expect(writes[writes.length - 1].lunches.map((l) => l.weekday)).toEqual([
       "tisdag",
     ]);
+  });
+});
+
+describe("cache key year around New Year", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("reads week 53 on 1 January from the key it was written to in December", async () => {
+    // Thursday 31 Dec 2026 and Friday 1 Jan 2027 are both ISO week 53 of 2026.
+    vi.setSystemTime(new Date(2026, 11, 31, 9));
+    const { writtenItem } = setupClient(undefined);
+    await cacheLunchData("Kontrast", 53, [lunch("torsdag", "Thu dish")]);
+    expect(writtenItem().pk).toBe("kontrast-2026-53");
+    expect(writtenItem().year).toBe(2026);
+
+    vi.setSystemTime(new Date(2027, 0, 1, 12));
+    await getCachedLunchData("Kontrast", 53);
+    const read = sendMock.mock.calls
+      .map(([command]) => command)
+      .find((command) => command.__type === "Get");
+    expect(read.input.Key.pk).toBe("kontrast-2026-53");
+  });
+
+  it("keys week 1 to the new year while the calendar still says December", () => {
+    // Monday 29 Dec 2025 is ISO week 1 of 2026.
+    vi.setSystemTime(new Date(2025, 11, 29, 9));
+    expect(createCacheKey("Kontrast", 1)).toBe("kontrast-2026-01");
+    // Next week's menu, published during week 53 (Tuesday 29 Dec 2026).
+    vi.setSystemTime(new Date(2026, 11, 29, 9));
+    expect(createCacheKey("Kontrast", 1)).toBe("kontrast-2027-01");
+  });
+
+  it("uses the calendar year for an ordinary week", () => {
+    vi.setSystemTime(new Date(2026, 5, 17, 9));
+    expect(createCacheKey("Kontrast", 25)).toBe("kontrast-2026-25");
+    expect(createCacheKey("Kontrast", 25, 2024)).toBe("kontrast-2024-25");
   });
 });

@@ -184,16 +184,43 @@ async function executeWithRetry(operation, operationName) {
 }
 
 /**
+ * The ISO week-numbering year a week number belongs to, seen from today.
+ * Around New Year it differs from the calendar year: 1 January 2027 is still
+ * week 53 of 2026, and 29 December 2025 was already week 1 of 2026. A week
+ * number more than half a year from the current week lies across the
+ * boundary.
+ * @param {number} week - ISO week number
+ * @returns {number} - ISO week-numbering year
+ */
+function isoWeekYear(week) {
+  const now = new Date();
+  const thursday = new Date(
+    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()),
+  );
+  thursday.setUTCDate(
+    thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7),
+  );
+  const year = thursday.getUTCFullYear();
+  const currentWeek = Math.ceil(
+    ((thursday - Date.UTC(year, 0, 1)) / 86400000 + 1) / 7,
+  );
+
+  if (week - currentWeek > 26) return year - 1;
+  if (currentWeek - week > 26) return year + 1;
+  return year;
+}
+
+/**
  * Create cache key for restaurant and week
  * @param {string} restaurant - Restaurant name
  * @param {number} week - Week number
- * @param {number} year - Year (optional, defaults to current year)
+ * @param {number} year - Year (optional, defaults to the week's ISO year)
  * @returns {string} - Cache key
  */
 export function createCacheKey(
   restaurant,
   week,
-  year = new Date().getFullYear(),
+  year = isoWeekYear(Number(week)),
 ) {
   if (!restaurant || !week) {
     throw new Error(
@@ -300,7 +327,7 @@ export async function cacheLunchData(
       pk: cacheKey,
       restaurant: restaurant.toLowerCase(),
       week: Number(week),
-      year: new Date().getFullYear(),
+      year: isoWeekYear(Number(week)),
       lunches: mergedLunches,
       lunchCount: mergedLunches.length,
       cachedAt: timestamp,
@@ -338,14 +365,10 @@ export async function cacheLunchData(
  * Retrieve lunch data from cache
  * @param {string} restaurant - Restaurant name
  * @param {number} week - Week number
- * @param {number} year - Year (optional, defaults to current year)
+ * @param {number} year - Year (optional, defaults to the week's ISO year)
  * @returns {Promise<Object|null>} - Cached data or null if not found
  */
-export async function getCachedLunchData(
-  restaurant,
-  week,
-  year = new Date().getFullYear(),
-) {
+export async function getCachedLunchData(restaurant, week, year) {
   if (!docClient) {
     initializeDynamoClient();
   }
@@ -463,14 +486,10 @@ async function scanForRestaurant(restaurant, limit) {
  * Delete cached data for a specific restaurant and week
  * @param {string} restaurant - Restaurant name
  * @param {number} week - Week number
- * @param {number} year - Year (optional, defaults to current year)
+ * @param {number} year - Year (optional, defaults to the week's ISO year)
  * @returns {Promise<boolean>} - Success status
  */
-export async function deleteCachedData(
-  restaurant,
-  week,
-  year = new Date().getFullYear(),
-) {
+export async function deleteCachedData(restaurant, week, year) {
   if (!docClient) {
     initializeDynamoClient();
   }
@@ -538,7 +557,7 @@ export async function batchCacheLunchData(entries) {
         pk: cacheKey,
         restaurant: restaurant.toLowerCase(),
         week: Number(week),
-        year: new Date().getFullYear(),
+        year: isoWeekYear(Number(week)),
         lunches: lunches,
         lunchCount: lunches.length,
         cachedAt: timestamp,
