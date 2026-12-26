@@ -165,6 +165,52 @@ describe("UbatshallenParser", () => {
     expect(lunches.filter((l) => l.weekday === "fredag").length).toBe(0);
   });
 
+  it("ends the last dish at its paragraph, not at the end of the page", () => {
+    // Live 2026-12-26: Friday's Internationell was stored with every
+    // paragraph after it appended (the Friday treat, the weekly salad, the
+    // price lines, the allergy note and the newsletter prompt).
+    const dom = new JSDOM(`
+      <div class="entry-content">
+        <p><strong>Torsdag</strong></p>
+        <p><strong>Det gröna:</strong> Fylld aubergine<br><strong>Husman:</strong> Pannbiff<br><strong>Internationell:</strong> Marockansk högrevsgryta</p>
+        <p><br><strong>Fredag&nbsp;</strong><br><br><strong>Det gröna: </strong>Majsfritters<br><strong>Husman:</strong> Kåldolmar<br><strong>Internationell:</strong> Ubåtshallens pyttipanna med senapskräm,
+          inlagda rödbetor och stekt ägg</p>
+        <p><em>På fredagar bjuder vi på något sött efter maten</em></p>
+        <p><strong>Veckans Sallad:</strong> Caesarsallad med kyckling</p>
+        <p><strong>Dagens Lunch eller veckans sallad 135,-</strong></p>
+        <p>Med reservation för ändringar</p>
+      </div>
+    `);
+
+    const lunches = parser.extractMenu(dom.window.document);
+
+    expect(lunches).toHaveLength(6);
+    const fridayIntl = lunches.find(
+      (l) => l.weekday === "fredag" && l.name === "Internationell",
+    );
+    expect(fridayIntl.description).toBe(
+      "Ubåtshallens pyttipanna med senapskräm, inlagda rödbetor och stekt ägg",
+    );
+  });
+
+  it("reads a dish whose category label and text are in separate paragraphs", () => {
+    const dom = new JSDOM(`
+      <div class="entry-content">
+        <p>Måndag</p>
+        <p>Det gröna:</p>
+        <p>Gnocchi i tomatsås</p>
+        <p>Husman: Karré</p>
+      </div>
+    `);
+
+    const lunches = parser.extractMenu(dom.window.document);
+
+    expect(lunches.map((l) => [l.name, l.description])).toEqual([
+      ["Det gröna", "Gnocchi i tomatsås"],
+      ["Husman", "Karré"],
+    ]);
+  });
+
   it("extracts a full Mon-Thu week with no duplicates (Midsummer-week shape)", () => {
     const dom = new JSDOM(`
       <div class="entry-content">

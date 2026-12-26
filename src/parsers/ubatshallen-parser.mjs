@@ -86,10 +86,12 @@ export class UbatshallenParser extends BaseParser {
     // standalone paragraphs (the source frequently appends the next day's
     // label to the previous day's dish paragraph, or inlines a closed day),
     // so we treat the whole content as one stream and split on weekday labels.
+    // A newline in the blob marks a paragraph boundary and nothing else, so
+    // line breaks inside a paragraph's own text are flattened to spaces.
     const paragraphs = content.querySelectorAll("p");
     let blob = "";
     for (const p of paragraphs) {
-      const text = p.textContent?.trim();
+      const text = p.textContent?.trim().replace(/\s*\n\s*/g, " ");
       if (!text) continue;
       blob += text + "\n";
     }
@@ -172,7 +174,10 @@ export class UbatshallenParser extends BaseParser {
 
     for (let i = 0; i < parts.length - 1; i += 2) {
       const category = parts[i].trim();
-      const dishText = parts[i + 1].trim();
+      // A dish ends with its paragraph. The paragraphs after the last dish of
+      // the week (the Friday treat, the weekly salad, prices, the allergy
+      // note) would otherwise all be appended to it.
+      const dishText = parts[i + 1].trim().split("\n")[0].trim();
       if (dishText) {
         dishes.push({ category, text: dishText });
       }
