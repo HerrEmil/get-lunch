@@ -175,6 +175,24 @@ describe("SpillParser", () => {
     },
   );
 
+  // On the live site 2026-12-23 the closure notice sat in the dish slot and a
+  // Christmas greeting in the vegetarian one, and both were stored as 135 kr
+  // dishes.
+  it("returns no lunch when the dish slot holds a closure notice", async () => {
+    const container = dagens(
+      venuePanel({
+        ...gangtappen,
+        dishes: `<div>STÄNGT<br /> Vi har stängt mellan 23/12 - 7/1</div><div><span class="text-green-400">Vegetarisk:</span> <div><br /> Vi önskar er en riktigt god jul! Resaturangen öppnar igen den 7 januari. <br /> Missa inte vår nyårsmeny för avhämtning! Läs mer under fliken jul / nyår på hemsidan </div></div>`,
+        price: "135<!-- -->kr",
+      }),
+      kvartetten,
+    );
+
+    const lunches = await parser.extractGangtappenMenu(container);
+
+    expect(lunches).toEqual([]);
+  });
+
   it("extracts correct week number from date", () => {
     const dom = new JSDOM(`
       <div>

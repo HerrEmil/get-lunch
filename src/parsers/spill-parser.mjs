@@ -129,6 +129,14 @@ export class SpillParser extends BaseParser {
     // Parse the main dish
     const { mainDish, vegetarianDish } = this.parseMenuText(menuText);
 
+    // A closed day keeps the dish layout: the notice ("STÄNGT Vi har stängt
+    // mellan 23/12 - 7/1") sits in the dish slot and a greeting in the
+    // vegetarian one. Neither is a dish.
+    if (mainDish && /stängt/i.test(mainDish)) {
+      await this.logger.info("Gängtappen is closed, no lunch", { mainDish });
+      return lunches;
+    }
+
     if (mainDish) {
       lunches.push(
         this.createLunchObject({
