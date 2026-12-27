@@ -41,6 +41,7 @@ export class P2Parser extends BaseParser {
       const document = await this.fetchDocument();
       const body = document.body || document;
       const weekNumber = this.extractWeekNumber(body);
+      const pagePrice = this.extractPagePrice(body);
       const lunches = [];
 
       for (const [cssClass, weekday] of Object.entries(CSS_TO_WEEKDAY)) {
@@ -93,7 +94,7 @@ export class P2Parser extends BaseParser {
             continue;
           }
 
-          const price = this.extractNumber(priceText) || 128;
+          const price = this.extractNumber(priceText) || pagePrice || 128;
 
           lunches.push(
             this.createLunchObject({
@@ -118,6 +119,19 @@ export class P2Parser extends BaseParser {
       await this.logger.error("P2 menu parsing failed", {}, error);
       throw error;
     }
+  }
+
+  /**
+   * The dishes carry no price of their own (every `.lunch_price` is empty);
+   * the page lists the prices once, under the week heading: "11:30-13:00
+   * 132 kr", then the cheaper off-peak and take-away ones. The first one, the
+   * full dine-in price, is used (as for Laziza and Taste).
+   * @returns {number} Price, or 0 when the block states none
+   */
+  extractPagePrice(container) {
+    const text = this.extractText(this.safeQuery(container, ".weektext"));
+    const match = text.match(/(\d{2,3})\s*kr\b/i);
+    return match ? parseInt(match[1]) : 0;
   }
 
   /**

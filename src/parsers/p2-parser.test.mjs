@@ -224,6 +224,50 @@ describe("P2Parser", () => {
     });
   });
 
+  it("takes the price from the page's price list when the dishes carry none", async () => {
+    // Captured from restaurangp2.se 2026-12-27: every .lunch_price is empty
+    // and the prices stand once under the week heading. The first one listed
+    // is the full dine-in price; the others are off-peak and take-away.
+    const dom = new JSDOM(`
+      <div id="menu">
+        <h3 class="week">Vecka 53</h3>
+        <div class="weektext"><p>&nbsp;</p>
+        <p>&nbsp;</p>
+        <h3><strong>Med reservation för ändringar</strong></h3>
+        <p>Lunchen serveras 11:00-14:00</p>
+        <p>11:30-13:00<strong> 132 kr<br />
+        </strong>11:00 – 11:20 + 13:00-14:00<strong> 122 kr<br />
+        </strong><strong><br />
+        </strong>Take away i medhavd låda<strong> 117 kr<br />
+        </strong>Take away<strong> 122 kr</strong></p>
+        <p>Kaffe ingår efter kl 13</p>
+        </div>
+        <div class="monday">
+          <div class="lunchmeny_container">
+            <span class="lunch_title">GREEN</span>
+            <span class="lunch_separator"></span>
+            <span class="lunch_price"></span>
+            <div class="lunch_desc">Indisk linsdaal på röda linser med ingefära, tomat &amp; koriander</div>
+          </div>
+          <div class="lunchmeny_container">
+            <span class="lunch_title">LOCAL</span>
+            <span class="lunch_separator"></span>
+            <span class="lunch_price"></span>
+            <div class="lunch_desc">Kalvfärsbiffar med whiskeygräddsås, pressgurka &amp; rårörda lingon</div>
+          </div>
+        </div>
+      </div>
+    `);
+    parser.fetchDocument = async () => dom.window.document;
+
+    const lunches = await parser.parseMenu();
+
+    expect(lunches.map((l) => [l.name, l.price])).toEqual([
+      ["GREEN", 132],
+      ["LOCAL", 132],
+    ]);
+  });
+
   it("extracts price from lunch_price element", () => {
     expect(parser.extractNumber("128:-")).toBe(128);
     expect(parser.extractNumber("145:-")).toBe(145);
