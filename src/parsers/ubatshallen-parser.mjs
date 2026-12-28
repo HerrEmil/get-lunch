@@ -23,11 +23,46 @@
  * the three categories; segments marked STÄNGT (e.g. Midsummer) are skipped.
  *
  * Price appears as e.g. "129,-".
+ *
+ * Week: the "Vecka NN" heading is often wrong, so rows carry the current ISO
+ * week. The page also prints the dates the menu covers in a paragraph of its
+ * own ("14 December till 18 December"). During a break (e.g. Juluppehåll) the
+ * last served week's menu stays on the page; when that date line names another
+ * week than the current one the menu is stale and nothing is returned.
  */
 
 import { BaseParser } from "./base-parser.mjs";
 
 const WEEKDAYS = ["måndag", "tisdag", "onsdag", "torsdag", "fredag"];
+
+const MONTHS = [
+  "januari",
+  "februari",
+  "mars",
+  "april",
+  "maj",
+  "juni",
+  "juli",
+  "augusti",
+  "september",
+  "oktober",
+  "november",
+  "december",
+];
+
+const DATE_RANGE = new RegExp(
+  `^(\\d{1,2})\\s+(${MONTHS.join("|")})\\s+till\\s+\\d{1,2}\\s+(?:${MONTHS.join("|")})$`,
+  "i",
+);
+
+const DAY_MS = 86400000;
+
+/** UTC midnight of the Monday of the week holding the given calendar day. */
+function mondayOf(year, month, day) {
+  const d = new Date(Date.UTC(year, month, day));
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() || 7) - 1));
+  return d.getTime();
+}
 
 export class UbatshallenParser extends BaseParser {
   constructor(config = {}) {
@@ -96,6 +131,8 @@ export class UbatshallenParser extends BaseParser {
       blob += text + "\n";
     }
 
+    if (this._isStaleMenu(paragraphs)) return lunches;
+
     const seen = new Set(); // dedupe weekday+category emissions
 
     for (const segment of this._splitByWeekday(blob)) {
@@ -126,6 +163,32 @@ export class UbatshallenParser extends BaseParser {
     }
 
     return lunches;
+  }
+
+  /**
+   * True when the page's own date line ("14 December till 18 December")
+   * places the menu in another week than the current one. The line carries no
+   * year, so the start date is read in the year that puts it closest to today.
+   * Without a date line there is nothing to judge by and the menu is kept.
+   * @param {Iterable<Element>} paragraphs
+   * @returns {boolean}
+   */
+  _isStaleMenu(paragraphs) {
+    for (const p of paragraphs) {
+      const m = p.textContent?.replace(/\s+/g, " ").trim().match(DATE_RANGE);
+      if (!m) continue;
+
+      const now = new Date();
+      const thisWeek = mondayOf(now.getFullYear(), now.getMonth(), now.getDate());
+      const month = MONTHS.indexOf(m[2].toLowerCase());
+      const day = parseInt(m[1], 10);
+      const menuWeek = [-1, 0, 1]
+        .map((offset) => mondayOf(now.getFullYear() + offset, month, day))
+        .reduce((a, b) => (Math.abs(a - thisWeek) <= Math.abs(b - thisWeek) ? a : b));
+
+      return Math.abs(menuWeek - thisWeek) >= DAY_MS;
+    }
+    return false;
   }
 
   /**

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, beforeEach, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, beforeEach, vi } from "vitest";
 import { UbatshallenParser } from "./ubatshallen-parser.mjs";
 
 function createParser() {
@@ -26,6 +26,10 @@ describe("UbatshallenParser", () => {
 
   beforeEach(() => {
     parser = createParser();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("has correct name and url", () => {
@@ -212,6 +216,8 @@ describe("UbatshallenParser", () => {
   });
 
   it("extracts a full Mon-Thu week with no duplicates (Midsummer-week shape)", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 5, 17, 12));
     const dom = new JSDOM(`
       <div class="entry-content">
         <p>15 Juni till 19 Juni</p>
@@ -234,5 +240,61 @@ describe("UbatshallenParser", () => {
 
     const keys = lunches.map((l) => `${l.weekday}|${l.name}`);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  // Live markup during the 2026 Juluppehåll (closed 21 December to 4 January):
+  // the Veckans Meny page kept the last served week, heading split as
+  // "<strong>Vecka 5</strong>1" and the dates in a paragraph of their own.
+  const christmasBreakPage = `
+    <div class="entry-content">
+      <p class="wp-block-paragraph"></p>
+      <h2 class="wp-block-heading has-medium-font-size"><strong>Vecka 5</strong>1</h2>
+      <p class="wp-block-paragraph"></p>
+      <p class="wp-block-paragraph">14 December till 18 December</p>
+      <p class="wp-block-paragraph"><strong>Måndag</strong></p>
+      <p class="wp-block-paragraph"><strong>Det gröna:</strong> Gnocchi i krämig tomatsås</p>
+      <p class="wp-block-paragraph"><strong>Husman:</strong> Ugnsbakad karré med julkryddor</p>
+      <p class="wp-block-paragraph"><strong>Internationell:</strong> Cevapcici med kajmak</p>
+      <p class="wp-block-paragraph"><strong>Dagens Lunch eller veckans sallad 135,-</strong></p>
+    </div>
+  `;
+
+  it("returns no lunches when the page's date line names an earlier week", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 28, 12));
+    const dom = new JSDOM(christmasBreakPage);
+
+    expect(parser.extractMenu(dom.window.document)).toEqual([]);
+  });
+
+  it("returns the lunches during the week the page's date line names", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 16, 12));
+    const dom = new JSDOM(christmasBreakPage);
+
+    const lunches = parser.extractMenu(dom.window.document);
+
+    expect(lunches.map((l) => [l.weekday, l.name, l.week, l.price])).toEqual([
+      ["måndag", "Det gröna", 51, 135],
+      ["måndag", "Husman", 51, 135],
+      ["måndag", "Internationell", 51, 135],
+    ]);
+  });
+
+  it("reads a January date line across the turn of the year", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 31, 12));
+    const dom = new JSDOM(`
+      <div class="entry-content">
+        <p>28 December till 1 Januari</p>
+        <p>Måndag</p>
+        <p>Det gröna: M1.Husman: M2.Internationell: M3.</p>
+        <p>Dagens Lunch 135,-</p>
+      </div>
+    `);
+    expect(parser.extractMenu(dom.window.document).length).toBe(3);
+
+    vi.setSystemTime(new Date(2027, 0, 5, 12));
+    expect(parser.extractMenu(dom.window.document)).toEqual([]);
   });
 });
