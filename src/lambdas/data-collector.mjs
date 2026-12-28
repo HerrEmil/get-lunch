@@ -4,7 +4,7 @@
  */
 
 import { ParserFactory } from "../parsers/parser-factory.mjs";
-import { cacheLunchData } from "../lib/cache-manager.mjs";
+import { cacheLunchData, deleteCachedData } from "../lib/cache-manager.mjs";
 import { createRestaurantLogger } from "../lib/enhanced-logger.mjs";
 
 // Restaurant configurations
@@ -335,11 +335,43 @@ async function cacheData(results, logger) {
   const cacheResults = {
     successful: 0,
     failed: 0,
+    cleared: 0,
     totalItems: 0,
     errors: [],
   };
 
   for (const result of results) {
+    // A parser that ran fine and found no menu (restaurant closed, or the page
+    // still shows an earlier week) means there is nothing to serve this week.
+    // Drop what an earlier run cached for the week, otherwise rows a later
+    // parser fix or a closure notice has withdrawn stay live until the TTL.
+    // Not for day-at-a-time restaurants: their earlier days must survive a day
+    // without a menu. A parser that failed keeps its cached rows as well.
+    if (result.success && result.lunches.length === 0) {
+      const config = RESTAURANT_CONFIGS.find(
+        (c) => c.name === result.restaurant,
+      );
+      if (config && config.accumulateWeekdays !== true) {
+        try {
+          await deleteCachedData(result.restaurant, getCurrentWeek());
+          cacheResults.cleared++;
+          await logger.info(
+            `Cleared cached week for ${result.restaurant}: parser returned no lunches`,
+          );
+        } catch (error) {
+          cacheResults.errors.push({
+            restaurant: result.restaurant,
+            error: error.message,
+          });
+          await logger.error(
+            `Failed to clear cached week for ${result.restaurant}`,
+            {},
+            error,
+          );
+        }
+      }
+    }
+
     if (!result.success || result.lunches.length === 0) {
       cacheResults.failed++;
       if (result.error) {
