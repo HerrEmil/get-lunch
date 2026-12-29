@@ -5,6 +5,11 @@
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("../lib/cache-manager.mjs", () => ({
+  cacheLunchData: vi.fn(async () => true),
+  deleteCachedData: vi.fn(async () => true),
+}));
+
 // Mock the parser factory to avoid real network calls
 vi.mock("../parsers/parser-factory.mjs", () => {
   const mockResults = [
@@ -94,7 +99,7 @@ describe("Successful Data Collection", () => {
     const body = JSON.parse(result.body);
     expect(body.stats.parsing).toBeTruthy();
     expect(body.stats.lunches).toBeTruthy();
-    expect(body.stats.caching).toBeTruthy();
+    expect(body.stats.caching).toEqual({ successful: 1, failed: 0, errors: [] });
     expect(typeof body.stats.parsing.total).toBe("number");
     expect(typeof body.stats.parsing.successRate).toBe("string");
   });

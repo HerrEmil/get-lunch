@@ -3,6 +3,7 @@
  * Serves HTML with cached lunch data injected from DynamoDB
  */
 
+import { getCurrentWeek } from "../parsers/parser-interfaces.mjs";
 import { getCachedLunchData } from "../lib/cache-manager.mjs";
 import { createRestaurantLogger } from "../lib/enhanced-logger.mjs";
 import { readFileSync } from "fs";
@@ -21,7 +22,7 @@ let htmlTemplate = null;
 // Restaurant configurations (should match data-collector.mjs)
 // walkMinutes: estimated walk from the office (Västra Varvsgatan 19),
 // straight-line distance × 1.3 street factor at 5 km/h
-const RESTAURANT_CONFIGS = [
+export const RESTAURANT_CONFIGS = [
   { id: "niagara", name: "Niagara", url: "https://restaurangniagara.se/lunch/#lunch", walkMinutes: 16, active: true },
   { id: "spill", name: "Spill", url: "https://www.restaurangspill.se/", walkMinutes: 10, active: true },
   { id: "kontrast", name: "Kontrast", url: "https://www.kontrastrestaurang.se/menu/vastra-hamnen?tab=lunch", walkMinutes: 5, active: true },
@@ -103,11 +104,7 @@ export async function handler(event, context) {
     // Filter data by selected day if specified
     const filteredData = filterDataByDay(lunchData, selectedDay, logger);
 
-    // Add cache metadata
-    const dataWithMetadata = addCacheMetadata(filteredData, week);
-
-    // Inject data into HTML
-    const responseHtml = injectDataIntoHtml(html, dataWithMetadata);
+    const responseHtml = injectDataIntoHtml(html, filteredData);
 
     const duration = Date.now() - startTime;
     await logger.info("Request completed successfully", {
@@ -198,16 +195,7 @@ async function fetchCachedData(week, logger) {
       const restaurantData = cacheItem?.lunches;
 
       if (restaurantData && restaurantData.length > 0) {
-        // Add restaurant metadata to each lunch item
-        const dataWithMeta = restaurantData.map((lunch) => ({
-          ...lunch,
-          place: config.name,
-          placeUrl: config.url,
-          restaurant: config.id,
-          walkMinutes: config.walkMinutes,
-        }));
-
-        allData.push(...dataWithMeta);
+        allData.push(...withRestaurantDetails(restaurantData, config));
         cacheStats.successful++;
       } else {
         await logger.warn(`No data found for ${config.id}`, { week });
@@ -234,7 +222,7 @@ async function fetchCachedData(week, logger) {
 /**
  * Filter lunch data by selected day
  */
-function filterDataByDay(data, selectedDay, logger) {
+export function filterDataByDay(data, selectedDay, logger) {
   if (!selectedDay || selectedDay === "all") {
     return data;
   }
@@ -259,7 +247,7 @@ function filterDataByDay(data, selectedDay, logger) {
     return false;
   });
 
-  logger.debug("Day filtering completed", {
+  logger?.debug("Day filtering completed", {
     selectedDay,
     originalCount: data.length,
     filteredCount: filtered.length,
@@ -269,63 +257,24 @@ function filterDataByDay(data, selectedDay, logger) {
   return filtered;
 }
 
-/**
- * Add cache metadata to the data
- */
-function addCacheMetadata(data, week) {
-  const metadata = {
-    lastUpdated: new Date().toISOString(),
-    cacheWeek: week,
-    dataFreshness: calculateDataFreshness(data),
-    totalItems: data.length,
-    restaurants: [...new Set(data.map((d) => d.restaurant))],
-    availableDays: [...new Set(data.map((d) => d.weekday))],
-  };
-
-  return {
-    lunches: data,
-    metadata: metadata,
-  };
-}
-
-/**
- * Calculate data freshness indicators
- */
-function calculateDataFreshness(data) {
-  const now = new Date();
-  const freshness = {
-    veryFresh: 0, // < 2 hours
-    fresh: 0, // < 24 hours
-    stale: 0, // < 7 days
-    veryStale: 0, // > 7 days
-  };
-
-  data.forEach((lunch) => {
-    if (!lunch.lastUpdated) {
-      freshness.veryStale++;
-      return;
-    }
-
-    const updated = new Date(lunch.lastUpdated);
-    const ageHours = (now - updated) / (1000 * 60 * 60);
-
-    if (ageHours < 2) freshness.veryFresh++;
-    else if (ageHours < 24) freshness.fresh++;
-    else if (ageHours < 168) freshness.stale++;
-    else freshness.veryStale++;
-  });
-
-  return freshness;
+export function withRestaurantDetails(lunches, config) {
+  return lunches.map((lunch) => ({
+    ...lunch,
+    place: config.name,
+    placeUrl: config.url,
+    restaurant: config.id,
+    walkMinutes: config.walkMinutes,
+  }));
 }
 
 /**
  * Inject lunch data into HTML template
  */
-function injectDataIntoHtml(html, dataWithMetadata) {
+export function injectDataIntoHtml(html, lunches) {
   // Replace the empty lunches array with actual data. The dish texts come
   // from the restaurants' pages: "<" is escaped so a text containing
   // "</script>" cannot end the inline script.
-  const lunchesJson = JSON.stringify(dataWithMetadata.lunches, null, 2).replace(
+  const lunchesJson = JSON.stringify(lunches, null, 2).replace(
     /</g,
     "\\u003c",
   );
@@ -386,18 +335,4 @@ function getErrorHtml(errorMessage) {
     </div>
 </body>
 </html>`;
-}
-
-/**
- * Get current ISO week number
- */
-function getCurrentWeek() {
-  const now = new Date();
-  const d = new Date(
-    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()),
-  );
-  const dayNum = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
 }

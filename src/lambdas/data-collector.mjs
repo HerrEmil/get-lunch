@@ -3,12 +3,13 @@
  * Collects lunch data from all registered restaurants and caches it in DynamoDB
  */
 
+import { getCurrentWeek } from "../parsers/parser-interfaces.mjs";
 import { ParserFactory } from "../parsers/parser-factory.mjs";
 import { cacheLunchData, deleteCachedData } from "../lib/cache-manager.mjs";
 import { createRestaurantLogger } from "../lib/enhanced-logger.mjs";
 
 // Restaurant configurations
-const RESTAURANT_CONFIGS = [
+export const RESTAURANT_CONFIGS = [
   {
     id: "niagara",
     name: "Niagara",
@@ -481,20 +482,6 @@ function calculateStats(results, cacheResults) {
       errors: cacheResults.errors,
     },
   };
-}
-
-/**
- * Get current ISO week number
- */
-function getCurrentWeek() {
-  const now = new Date();
-  const d = new Date(
-    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()),
-  );
-  const dayNum = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
 }
 
 /**
